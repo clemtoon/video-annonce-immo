@@ -43,9 +43,17 @@ canvas.v{width:auto;height:min(70vh,640px);max-width:100%}video.v{width:auto;max
 .sty b{display:block;font-size:18px}.sty small{display:block;color:#555;font-size:13px;line-height:1.4}
 video{width:min(540px,100%);border-radius:12px;display:block;margin:0 auto 18px}
 .c{text-align:center}.small{color:#777;font-size:14px}
+.tag{display:inline-block;background:var(--n);color:#fff;border-radius:99px;padding:5px 14px;font-size:14px;font-weight:600;margin:6px 0 4px}
+#love{display:flex;gap:12px;align-items:center;background:linear-gradient(90deg,#fff1e8,#fff);border-left:5px solid var(--o);border-radius:14px;padding:14px 16px;margin:14px 0 20px;font-size:17px;font-weight:500;animation:pop .7s cubic-bezier(.2,1.4,.4,1) .3s both}
+#love .m{flex:1}#love.again .m{animation:pop .5s cubic-bezier(.2,1.4,.4,1) both}
+#love button{flex:none;border:0;background:#fff;border-radius:99px;padding:6px 12px;font:600 13px Poppins,"Segoe UI",sans-serif;color:var(--o);cursor:pointer;box-shadow:0 1px 4px #0002}
+@keyframes pop{from{opacity:0;transform:translateY(12px) scale(.96)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){#love,#love .m{animation:none}}
 </style></head><body><main>
 <h1>Vidéo d'annonce <span>immobilière</span></h1>
-<p class="small" style="margin:0 0 20px">Transformez une annonce SeLoger, ou vos propres photos, en vidéo pour les réseaux sociaux.</p>
+<div class="tag">🏆 L'outil de la meilleure agente immobilière de France</div>
+<p class="small" style="margin:4px 0 0">Transformez une annonce SeLoger, ou vos propres photos, en vidéo pour les réseaux sociaux.</p>
+<div id="love" role="status"><span class="m" id="love-m"></span><button id="love-b" title="Un autre petit mot">✨ un autre</button></div>
 
 <section id="drop" class="card">
   <p>Glissez ici la page SeLoger enregistrée (Ctrl+S)<br><span class="small">… ou directement vos photos (plusieurs à la fois)</span></p>
@@ -197,6 +205,42 @@ let O = { r: 1, prix: "", facts: true, fin: "" };  // montage options, read from
 $("o-music").onchange = e => { if (e.target.value === "perso") $("o-mfile").click(); };
 $("o-mfile").onchange = e => $("o-mname").textContent = e.target.files[0]?.name || "";
 $("o-pval").oninput = () => $("o-prix").checked = !!$("o-pval").value.trim();
+
+// ---------- a sweet word on every visit ----------
+const LOVE = [
+  "Bonjour Maman ☀️ Prête à vendre des maisons comme des petits pains ?",
+  "Aujourd'hui, une maison va trouver ses futurs habitants grâce à toi 🏡",
+  "Petit à petit, l'oiseau fait son nid… et toi, tu trouves le nid de tout le monde 🐦",
+  "Après la pluie, le beau temps… et après la visite, le compromis ✍️",
+  "Les clés du succès ? Tu les as déjà toutes dans ta poche 🔑",
+  "Rome ne s'est pas faite en un jour, mais toi tu fais une vidéo en 30 secondes 🎬",
+  "Qui sème la gentillesse récolte des mandats 🌱",
+  "Rappel du jour : tu es formidable. Ce n'est pas négociable 💛",
+  "Chaque maison a une histoire. Toi, tu écris la suite 📖",
+  "Bien acheter, c'est l'emplacement. Bien vivre, c'est avoir une maman comme toi ❤️",
+  "Pierre qui roule n'amasse pas mousse… mais toi, tu amasses les ventes 🚀",
+  "Le meilleur placement de ma vie ? Le temps passé avec toi 🏠💕",
+  "Ta bonne humeur augmente la valeur de chaque bien de 20 % (étude très sérieuse) 📈",
+  "Prends une grande inspiration : tu gères, comme toujours 🌸",
+  "Il faut battre le fer tant qu'il est chaud… et publier la vidéo tant que l'annonce est fraîche 🔥",
+  "Petite pause tendresse avant le boulot : on t'aime fort 🤗",
+  "Tout vient à point à qui sait attendre… mais toi tu n'attends pas, tu vends 😎",
+  "Une maison sans toi, c'est juste des murs 🧱💛",
+  "Que ta journée soit comme une belle annonce : lumineuse, spacieuse et sans vis-à-vis ☀️",
+  "Maman, tu es la plus belle vue dégagée de ma vie 🌄",
+  "Coup de cœur assuré pour la meilleure agente de France 💘",
+  "Il n'y a pas de sot métier… mais il y a une super agente, et c'est toi 🌟",
+  "Un mandat de plus, un sourire de plus 😊",
+  "N'oublie pas de boire de l'eau et d'être fière de toi 💧💪",
+  "L'union fait la force : toi + cette appli = imbattables 🤝",
+];
+let loveI = -1;
+const love = again => {
+  let i; do i = Math.floor(Math.random() * LOVE.length); while (i === loveI && LOVE.length > 1);
+  loveI = i; $("love-m").textContent = LOVE[i];
+  if (again) { const m = $("love-m"); $("love").classList.remove("again"); void m.offsetWidth; $("love").classList.add("again"); }
+};
+love(); $("love-b").onclick = () => love(true);
 
 // ---------- UI ----------
 const FIELDS = ["titre", "ville", "quartier", "surface", "pieces", "chambres"];
