@@ -45,20 +45,24 @@ video{width:min(540px,100%);border-radius:12px;display:block;margin:0 auto 18px}
 .c{text-align:center}.small{color:#777;font-size:14px}
 </style></head><body><main>
 <h1>Vidéo d'annonce <span>immobilière</span></h1>
-<p class="small" style="margin:0 0 20px">Transformez une annonce SeLoger en vidéo pour les réseaux sociaux.</p>
+<p class="small" style="margin:0 0 20px">Transformez une annonce SeLoger, ou vos propres photos, en vidéo pour les réseaux sociaux.</p>
 
 <section id="drop" class="card">
-  <p>Glissez ici la page SeLoger enregistrée (Ctrl+S)</p>
-  <button class="btn" id="pick">Choisir le fichier</button>
-  <input type="file" id="file" accept=".html,.htm" class="hide">
+  <p>Glissez ici la page SeLoger enregistrée (Ctrl+S)<br><span class="small">… ou directement vos photos (plusieurs à la fois)</span></p>
+  <button class="btn" id="pick">Choisir la page SeLoger</button> <button class="btn ghost" id="pickp">Choisir des photos</button>
+  <input type="file" id="file" accept=".html,.htm" class="hide"><input type="file" id="filep" accept="image/*" multiple class="hide">
   <div id="err"></div>
   <ol><li>Ouvrir l'annonce sur SeLoger</li><li>Ctrl+S → « Page web complète »</li><li>Glisser le fichier .html ici</li></ol>
+  <div class="small" style="margin-top:8px">Avec vos photos : la première sert de couverture, vous complétez ensuite le titre, la ville et les légendes.</div>
 </section>
 
 <section id="editor" class="hide">
   <h2>1. L'annonce</h2>
   <div class="card row">
     <label>Titre<input type="text" id="titre"></label><label>Ville<input type="text" id="ville"></label><label>Quartier<input type="text" id="quartier"></label>
+  </div>
+  <div class="card row" style="margin-top:12px">
+    <label>Surface<input type="text" id="surface" placeholder="ex. 120 m²"></label><label>Pièces<input type="text" id="pieces" placeholder="ex. 5"></label><label>Chambres<input type="text" id="chambres" placeholder="ex. 3"></label>
   </div>
   <h2>2. Photo de couverture <span class="small">(cliquez sur une photo)</span></h2>
   <div class="card"><div class="strip" id="covers"></div></div>
@@ -195,11 +199,20 @@ $("o-mfile").onchange = e => $("o-mname").textContent = e.target.files[0]?.name 
 $("o-pval").oninput = () => $("o-prix").checked = !!$("o-pval").value.trim();
 
 // ---------- UI ----------
-async function open(file) {
+const FIELDS = ["titre", "ville", "quartier", "surface", "pieces", "chambres"];
+async function open(files) {  // a saved SeLoger page, or the user's own photos
   $("err").textContent = "";
-  try { D = parse(await file.text()); } catch (e) { $("err").textContent = e.message; return; }
+  files = [...files]; const page = files.find(f => /\.html?$/i.test(f.name));
+  if (page) try { D = parse(await page.text()); } catch (e) { $("err").textContent = e.message; return; }
+  else {
+    const imgs = files.filter(f => /^image\/(jpeg|png|webp|gif|avif|bmp)$/.test(f.type)).sort((a, b) => a.name.localeCompare(b.name, "fr", { numeric: true }));
+    if (!imgs.length) { $("err").textContent = files.some(f => /hei[cf]$/i.test(f.name)) ? "Les photos iPhone (HEIC) ne sont pas lues : exportez-les en JPG, ou réglez l'iPhone sur « Plus compatible »." : "Déposez la page SeLoger (.html) ou des photos (JPG, PNG)."; return; }
+    if (D) D.photos.forEach(p => p.url.startsWith("blob:") && URL.revokeObjectURL(p.url));
+    const photos = imgs.map(f => ({ url: URL.createObjectURL(f), description: "" }));  // blob: URLs are same-origin, so the canvas stays exportable
+    D = { titre: "Bien à vendre", ville: "", quartier: "", surface: "", pieces: "", chambres: "", prix: "", photos, slides: photos.slice(1).map((_, i) => ({ p: i + 1, titre: "", texte: "" })) };
+  }
   D.cover = 0; D.slides = D.slides.slice(0, MAX);
-  for (const k of ["titre", "ville", "quartier"]) $(k).value = D[k];
+  for (const k of FIELDS) $(k).value = D[k] || "";
   $("o-pval").value = D.prix || "";
   $("drop").classList.add("hide"); $("editor").classList.remove("hide"); list();
 }
@@ -224,12 +237,13 @@ $("slides").onclick = e => {
   else { const j = i + (a === "up" ? -1 : 1); if (j < 0 || j >= D.slides.length) return; [D.slides[i], D.slides[j]] = [D.slides[j], D.slides[i]]; }
   list();
 };
-for (const k of ["titre", "ville", "quartier"]) $(k).oninput = e => D[k] = e.target.value;
+for (const k of FIELDS) $(k).oninput = e => D[k] = e.target.value;
 $("pick").onclick = () => $("file").click();
-$("file").onchange = e => e.target.files[0] && open(e.target.files[0]);
+$("pickp").onclick = () => $("filep").click();
+for (const k of ["file", "filep"]) $(k).onchange = e => { if (e.target.files.length) open(e.target.files); e.target.value = ""; };
 addEventListener("dragover", e => { e.preventDefault(); $("drop").classList.add("over"); });
 addEventListener("dragleave", () => $("drop").classList.remove("over"));
-addEventListener("drop", e => { e.preventDefault(); $("drop").classList.remove("over"); if (e.dataTransfer.files[0]) open(e.dataTransfer.files[0]); });
+addEventListener("drop", e => { e.preventDefault(); $("drop").classList.remove("over"); if (e.dataTransfer.files.length && !$("drop").classList.contains("hide")) open(e.dataTransfer.files); });
 const show = id => { for (const s of ["drop", "editor", "making", "result"]) $(s).classList.toggle("hide", s !== id); };
 $("back").onclick = () => show("editor");
 $("again").onclick = () => { $("err").textContent = ""; show("drop"); };
@@ -400,8 +414,8 @@ const disc = (im, r, lw = 0) => layer(g => {  // circle-cropped portrait, option
 const num = v => (String(v ?? "").match(/\d+/) || [""])[0];
 function facts() {  // key figures; D.surface/pieces/chambres if the parser provides them, else read back from the slides
   const find = (rx, k) => D.slides.map(s => (s[k] || "").match(rx)).find(Boolean) || [];
-  const p = num(D.pieces), c = num(D.chambres) || find(/^(\d+) chambres/, "titre")[1] || "";
-  const f = O.facts ? [D.surface || find(/([\d ]+ m²) habitables/, "texte")[1], p && `${p} pièce${p > 1 ? "s" : ""}`, c && `${c} chambre${c > 1 ? "s" : ""}`] : [];
+  const p = num(D.pieces), c = num(D.chambres) || find(/^(\d+) chambres/, "titre")[1] || "", sf = (D.surface || "").trim();
+  const f = O.facts ? [(/\d$/.test(sf) ? sf + " m²" : sf) || find(/([\d ]+ m²) habitables/, "texte")[1], p && `${p} pièce${p > 1 ? "s" : ""}`, c && `${c} chambre${c > 1 ? "s" : ""}`] : [];
   return [...f, O.prix].filter(Boolean);
 }
 async function loadAssets(slides) {
