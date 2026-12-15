@@ -34,7 +34,7 @@ select{width:100%;padding:10px 12px;border:2px solid #ddd;border-radius:10px;fon
 .slide button:hover{background:var(--o);color:#fff}
 .bar{height:18px;background:#e5e0dc;border-radius:9px;overflow:hidden;margin:14px 0}.bar i{display:block;height:100%;width:0;background:var(--o)}
 canvas{width:min(480px,100%);border-radius:12px;display:block;margin:0 auto}
-canvas.v{width:auto;height:min(70vh,640px);max-width:100%}video.v{width:auto;max-height:70vh}
+canvas.v{width:auto;height:min(70vh,640px);max-width:100%}canvas.h,video.h{width:min(760px,100%)}video.v{width:auto;max-height:70vh}
 .styles{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
 .sty{position:relative;display:block;cursor:pointer}.sty input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
 .sty .in{display:flex;gap:14px;align-items:center;min-height:92px;padding:14px;border:3px solid #e5e0dc;border-radius:14px;background:#fff}
@@ -80,11 +80,12 @@ video{width:min(540px,100%);border-radius:12px;display:block;margin:0 auto 18px}
   <h2>4. Style du montage</h2>
   <div class="card styles" role="radiogroup" aria-label="Style du montage">
     <label class="sty"><input type="radio" name="style" value="classique" checked><span class="in"><span class="ar"></span><span><b>Classique</b><small>Carré 1:1 · ≈ 26 s<br>le montage actuel</small></span></span></label>
-    <label class="sty"><input type="radio" name="style" value="premium"><span class="in"><span class="ar"></span><span><b>Premium</b><small>Carré 1:1 · ≈ 30 s<br>élégant, cinématographique</small></span></span></label>
+    <label class="sty"><input type="radio" name="style" value="premium"><span class="in"><span class="ar"></span><span><b>Premium</b><small>Carré, vertical ou paysage · ≈ 30 s<br>élégant, cinématographique</small></span></span></label>
     <label class="sty"><input type="radio" name="style" value="social"><span class="in"><span class="ar v"></span><span><b>Réseaux sociaux</b><small>Vertical 9:16 · ≈ 15 s<br>Instagram Reels, Stories, TikTok</small></span></span></label>
   </div>
   <h2>5. Options</h2>
   <div class="card row">
+    <label id="o-fmtl">Format du Premium<select id="o-fmt"><option value="carre" selected>Carré 1:1 (Instagram, Facebook)</option><option value="vertical">Vertical 9:16 (Reels, Stories, TikTok)</option><option value="paysage">Paysage 16:9 (YouTube, écran, e-mail)</option></select></label>
     <label>Rythme des photos<select id="o-rythme"><option value="1.35">Lent</option><option value="1" selected>Normal</option><option value="0.75">Rapide</option></select></label>
     <label>Musique<select id="o-music"><option value="incluse" selected>Musique incluse</option><option value="perso">Ma musique (fichier MP3)…</option><option value="aucune">Sans musique</option></select>
       <input type="file" id="o-mfile" accept="audio/*" class="hide"><span class="small" id="o-mname"></span></label>
@@ -134,6 +135,8 @@ let D = null;  // {titre, ville, quartier, prix, photos, cover, slides:[{p,titre
 let O = { r: 1, prix: "", facts: true, fin: "" };  // montage options, read from step 5 when "Créer la vidéo" is clicked
 $("o-music").onchange = e => { if (e.target.value === "perso") $("o-mfile").click(); };
 $("o-mfile").onchange = e => $("o-mname").textContent = e.target.files[0]?.name || "";
+const fmtVis = () => $("o-fmtl").classList.toggle("hide", document.querySelector("input[name=style]:checked").value !== "premium");
+document.querySelectorAll("input[name=style]").forEach(r => r.onchange = fmtVis); fmtVis();
 $("o-pval").oninput = () => $("o-prix").checked = !!$("o-pval").value.trim();
 
 // ---------- a sweet word on every visit ----------
@@ -400,42 +403,47 @@ async function loadAssets(slides) {
   return { cv, imgs, logo, agentImg, ag: { nom: "Agent", email: "", site: "", telephone: "", ...AGENT }, sl: slides.filter(s => imgs[s.p]) };
 }
 
-// ---------- Premium: 1080x1080, dissolves, ≈ 30 s with 5 photos ----------
+// ---------- Premium: dissolves, ≈ 30 s with 5 photos. O.fmt: 1:1 (1080x1080), 9:16 (1080x1920), 16:9 (1920x1080) ----------
+const FMTS = { carre: [1080, 1080], vertical: [1080, 1920], paysage: [1920, 1080] };
 async function buildPremium() {
-  const { cv, imgs, logo, agentImg, ag, sl } = await loadAssets(D.slides), OV = .9, SL = 3.7 * O.r, cov = prep(imgs[cv], W, W), lh = logo.height * 160 / logo.width;
+  const [PW, PH] = FMTS[O.fmt] || FMTS.carre, cx = PW / 2, cy = PH / 2, vert = PH > PW;  // the short side is always 1080, so text sizes stay
+  const ox = cx - 540, oy = cy - 540;  // offset for the blocks laid out on a 1080 square (outro)
+  const { cv, imgs, logo, agentImg, ag, sl } = await loadAssets(D.slides), OV = .9, SL = 3.7 * O.r, cov = prep(imgs[cv], PW, PH), lh = logo.height * 160 / logo.width;
   const fx = layer(g => {  // vignette + dark bottom gradient + light warm grade
-    const r = g.createRadialGradient(540, 540, 330, 540, 540, 780), b = g.createLinearGradient(0, 520, 0, W);
+    const dg = Math.hypot(PW, PH), r = g.createRadialGradient(cx, cy, .216 * dg, cx, cy, .51 * dg), b = g.createLinearGradient(0, .48 * PH, 0, PH);
     r.addColorStop(0, "rgba(0,0,0,0)"); r.addColorStop(1, "rgba(0,0,0,.5)"); b.addColorStop(0, "rgba(0,0,0,0)"); b.addColorStop(1, "rgba(0,0,0,.7)");
-    for (const f of [r, b, "rgba(255,150,60,.05)"]) { g.fillStyle = f; g.fillRect(0, 0, W, W); }
-  });
+    for (const f of [r, b, "rgba(255,150,60,.05)"]) { g.fillStyle = f; g.fillRect(0, 0, PW, PH); }
+  }, PW, PH);
   // INTRO (4 s): fade from black, title lines fade up, orange line draws, then location
-  const tl = wrap(D.titre, 84, 300, 900).map(l => tx(l, 84, 300, { shadow: 16, ls: 2 })), n = tl.length, ry = 480 + n * 52 + 30;
+  const ty = cy - 60, tl = wrap(D.titre, 84, 300, Math.min(PW - 180, 1400)).map(l => tx(l, 84, 300, { shadow: 16, ls: 2, maxw: PW - 120 })), n = tl.length, ry = ty + n * 52 + 30;
   const locC = T([D.ville, D.quartier].filter(Boolean).join("  ·  ").toUpperCase(), 30, 500, { ls: 9, shadow: 8 });
   const intro = (g, lt, d) => {
-    view(g, cov, W, W, eio(lt / d), 1, 1.08, .4, .6); g.fillStyle = "rgba(0,0,0,.3)"; g.fillRect(0, 0, W, W); g.drawImage(fx, 0, 0);
-    tl.forEach((c, i) => { const a = fade(lt, .7 + i * .45); put(g, c, 540, 480 + (i - (n - 1) / 2) * 104, "c", a, (1 - a) * 30); });
-    const w = 200 * eio((lt - 2) / .8), a = fade(lt, 2.6); g.fillStyle = OR; g.fillRect(540 - w / 2, ry, w, 3); put(g, locC, 540, ry + 60, "c", a, (1 - a) * 20);
-    g.globalAlpha = 1 - ease(lt / 1.2); g.fillStyle = "#000"; g.fillRect(0, 0, W, W); g.globalAlpha = 1;
+    view(g, cov, PW, PH, eio(lt / d), 1, 1.08, .4, .6); g.fillStyle = "rgba(0,0,0,.3)"; g.fillRect(0, 0, PW, PH); g.drawImage(fx, 0, 0);
+    tl.forEach((c, i) => { const a = fade(lt, .7 + i * .45); put(g, c, cx, ty + (i - (n - 1) / 2) * 104, "c", a, (1 - a) * 30); });
+    const w = 200 * eio((lt - 2) / .8), a = fade(lt, 2.6); g.fillStyle = OR; g.fillRect(cx - w / 2, ry, w, 3); put(g, locC, cx, ry + 60, "c", a, (1 - a) * 20);
+    g.globalAlpha = 1 - ease(lt / 1.2); g.fillStyle = "#000"; g.fillRect(0, 0, PW, PH); g.globalAlpha = 1;
   };
-  // KEY FIGURES (3 s): number + spaced label, orange dividers; never the price
-  const fs = facts(), bs = fs.length > 3 ? 120 : 150, gap = fs.length > 3 ? 225 : 260;
-  const figs = fs.map(f => { const m = f === O.prix ? [0, f, "PRIX"] : f.match(/^([\d\s]+?)\s*([^\d\s].*)?$/) || [0, f]; return { big: tx(m[1].trim(), bs, 300, { shadow: 12 }), lab: T((m[2] || "").toUpperCase(), 28, 500, { fill: OR, ls: 9 }) }; });
-  const figBg = blurBg(imgs[(sl[0] || { p: cv }).p], W, W, 50, "rgba(8,10,30,.62)");
+  // KEY FIGURES (3 s): number + spaced label, orange dividers
+  const fs = facts(), bs = fs.length > 3 && PW <= PH ? 120 : PW > PH && fs.length > 3 ? 110 : 150, gap = fs.length > 3 ? 225 : 260;
+  const figs = fs.map(f => { const m = f === O.prix ? [0, f, "PRIX"] : f.match(/^([\d\s]+?)\s*([^\d\s].*)?$/) || [0, f]; return { big: tx(m[1].trim(), bs, 300, { shadow: 12, maxw: PW > PH ? Math.min(440, (PW - 160) / fs.length) - 50 : 960 }), lab: T((m[2] || "").toUpperCase(), 28, 500, { fill: OR, ls: 9 }) }; });
+  const figBg = blurBg(imgs[(sl[0] || { p: cv }).p], PW, PH, 50, "rgba(8,10,30,.62)");
   const figScene = (g, lt) => {
     g.drawImage(figBg, 0, 0);
+    const row = PW > PH, step = Math.min(440, (PW - 160) / figs.length);  // 16:9: figures side by side, vertical dividers
     figs.forEach((f, i) => {
-      const y = 560 + (i - (figs.length - 1) / 2) * gap, dl = .3 + i * .5, a = fade(lt, dl), w = 120 * eio((lt - dl - .3) / .6);
-      put(g, f.big, 540, y - 20, "c", a, (1 - a) * 30); put(g, f.lab, 540, y + 75, "c", a, (1 - a) * 30);
-      if (i < figs.length - 1) { g.fillStyle = OR; g.fillRect(540 - w / 2, y + 130, w, 2); }
+      const k = i - (figs.length - 1) / 2, x = row ? cx + k * step : cx, y = row ? cy : cy + 20 + k * gap, dl = .3 + i * .5, a = fade(lt, dl), w = 120 * eio((lt - dl - .3) / .6);
+      put(g, f.big, x, y - 20, "c", a, (1 - a) * 30); put(g, f.lab, x, y + 75, "c", a, (1 - a) * 30);
+      if (i < figs.length - 1) { g.fillStyle = OR; row ? g.fillRect(x + step / 2, y + 20 - w / 2, 2, w) : g.fillRect(cx - w / 2, y + 130, w, 2); }
     });
   };
-  // PHOTO (3.7 s each, +0.9 s dissolve into the next): lower-third bottom-left
+  // PHOTO (3.7 s each, +0.9 s dissolve into the next): lower-third bottom-left (above the Reels/Stories buttons in 9:16)
+  const base = vert ? PH - 480 : PH - 120;
   const slide = (s, i) => {
-    const im = prep(imgs[s.p], W, W), lab = T((s.titre || "").toUpperCase(), 26, 500, { fill: OR, ls: 7, maxw: 860 });
+    const im = prep(imgs[s.p], PW, PH), lab = T((s.titre || "").toUpperCase(), 26, 500, { fill: OR, ls: 7, maxw: 860 });
     const lines = wrap(s.texte, 46, 400, 800).map(l => tx(l, 46, 400, { shadow: 12, maxw: 880 }));
-    const top = 960 - (lab ? 40 : 0) - 38 - lines.length * 62, ry = top + (lab ? 40 : 0) + 6;
+    const top = base - (lab ? 40 : 0) - 38 - lines.length * 62, ry = top + (lab ? 40 : 0) + 6;
     return (g, lt, d) => {
-      view(g, im, W, W, eio(lt / d), 1, 1.07, i % 2 ? .65 : .35, i % 2 ? .35 : .65); g.drawImage(fx, 0, 0);
+      view(g, im, PW, PH, eio(lt / d), 1, 1.07, i % 2 ? .65 : .35, i % 2 ? .35 : .65); g.drawImage(fx, 0, 0);
       const o = 1 - ease((lt - SL + .5) / .5), a = fade(lt, .45), w = 72 * eio((lt - .65) / .5);  // o: fade out before the dissolve
       put(g, lab, 96, top + 20, "l", a * o, (1 - a) * 24);
       if (lab || lines.length) { g.globalAlpha = o; g.fillStyle = OR; g.fillRect(96, ry, w, 3); g.globalAlpha = 1; }
@@ -443,27 +451,28 @@ async function buildPremium() {
     };
   };
   // OUTRO (5 s): blurred dark cover, ring draws around the portrait, contact details, fade to black (in draw)
-  const bgO = blurBg(imgs[cv], W, W, 60, "rgba(12,12,40,.8)"), face = disc(agentImg, 140);
+  const bgO = blurBg(imgs[cv], PW, PH, 60, "rgba(12,12,40,.8)"), face = disc(agentImg, 140);
   const rows = [[T(ag.nom, 68, 500, { ls: 1, maxw: 900 }), 600, .9], [T("CONSEILLÈRE IMMOBILIÈRE OPTIMHOME", 22, 500, { ls: 7, fill: "rgba(255,255,255,.7)" }), 658, 1.1],
     [T(ag.email, 30, 300, { ls: 1, maxw: 900 }), 770, 1.5], [T(ag.site.replace(/^https?:\/\//, ""), 30, 300, { ls: 1, maxw: 900 }), 820, 1.7],
     [T(ag.telephone, 30, 300, { ls: 1 }), 870, 1.9], [T(O.fin, 34, 500, { fill: OR, maxw: 940 }), 980, 2.7]];
   const outro = (g, lt) => {
-    g.drawImage(bgO, 0, 0); g.globalAlpha = ease(lt / .8); g.drawImage(face, 380, 170); g.globalAlpha = 1;
-    g.strokeStyle = OR; g.lineWidth = 3; g.beginPath(); g.arc(540, 330, 164, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * eio((lt - .3) / 1.5)); g.stroke();
-    rows.forEach(([c, y, dl]) => { const a = fade(lt, dl); put(g, c, 540, y, "c", a, (1 - a) * 20); });
-    const w = 60 * eio((lt - 1.3) / .5); g.fillStyle = OR; g.fillRect(540 - w / 2, 710, w, 2);
+    g.drawImage(bgO, 0, 0); g.globalAlpha = ease(lt / .8); g.drawImage(face, ox + 380, oy + 170); g.globalAlpha = 1;
+    g.strokeStyle = OR; g.lineWidth = 3; g.beginPath(); g.arc(cx, oy + 330, 164, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * eio((lt - .3) / 1.5)); g.stroke();
+    rows.forEach(([c, y, dl]) => { const a = fade(lt, dl); put(g, c, cx, oy + y, "c", a, (1 - a) * 20); });
+    const w = 60 * eio((lt - 1.3) / .5); g.fillStyle = OR; g.fillRect(cx - w / 2, oy + 710, w, 2);
   };
   const scenes = [[4, intro], ...(figs.length ? [[3, figScene]] : []), ...sl.map((s, i) => [SL, slide(s, i)]), [5, outro]];
-  const starts = scenes.map((_, i) => scenes.slice(0, i).reduce((a, s) => a + s[0], 0)), total = starts.at(-1) + 5, scr = mk(), sg = scr.getContext("2d");
+  const starts = scenes.map((_, i) => scenes.slice(0, i).reduce((a, s) => a + s[0], 0)), total = starts.at(-1) + 5, scr = mk(PW, PH), sg = scr.getContext("2d");
+  const ly = vert ? 262 : 0;  // 9:16: logo below the top UI of Reels/Stories
   const draw = (g, t) => {  // each scene is dissolved in over the previous one during its first OV seconds
     scenes.forEach(([adv, fn], i) => {
       const lt = t - starts[i], last = i === scenes.length - 1, d = last ? adv : adv + OV;
       if (lt < 0 || lt > d) return;
-      if (i && lt < OV) { sg.clearRect(0, 0, W, W); fn(sg, lt, d); g.globalAlpha = ease(lt / OV); g.drawImage(scr, 0, 0); g.globalAlpha = 1; } else fn(g, lt, d);
+      if (i && lt < OV) { sg.clearRect(0, 0, PW, PH); fn(sg, lt, d); g.globalAlpha = ease(lt / OV); g.drawImage(scr, 0, 0); g.globalAlpha = 1; } else fn(g, lt, d);
     });
-    g.globalAlpha = .9; g.drawImage(logo, 460, 0, 160, lh); g.globalAlpha = ease((t - total + .9) / .9); g.fillStyle = "#000"; g.fillRect(0, 0, W, W); g.globalAlpha = 1;
+    g.globalAlpha = .9; g.drawImage(logo, cx - 80, ly, 160, lh); g.globalAlpha = ease((t - total + .9) / .9); g.fillStyle = "#000"; g.fillRect(0, 0, PW, PH); g.globalAlpha = 1;
   };
-  return { draw, total, w: W, h: W, fadeIn: 1 };
+  return { draw, total, w: PW, h: PH, fadeIn: 1 };
 }
 
 // ---------- Réseaux sociaux: 1080x1920, ≈ 15 s with 5 photos. Safe zones: nothing in the top 250 px / bottom 420 px ----------
@@ -551,14 +560,14 @@ const slug = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^
 $("go").onclick = async () => {
   const music = $("o-music").value, mfile = $("o-mfile").files[0];
   if (music === "perso" && !mfile) { alert("Choisissez votre fichier de musique (étape 5), ou une autre option de musique."); $("o-mfile").click(); return; }
-  O = { r: +$("o-rythme").value, prix: $("o-prix").checked ? $("o-pval").value.trim() : "", facts: $("o-facts").checked, fin: $("o-fin").value.trim() };
+  O = { r: +$("o-rythme").value, prix: $("o-prix").checked ? $("o-pval").value.trim() : "", facts: $("o-facts").checked, fin: $("o-fin").value.trim(), fmt: $("o-fmt").value };
   show("making"); $("bar").style.width = "0"; $("mtitle").textContent = "Préparation des photos…";
   try {
     await Promise.all([...[300, 400, 500, 600, 700].map(w => document.fonts.load(`${w} 40px Poppins`))]).catch(() => { });
     const style = document.querySelector("input[name=style]:checked").value;
     const { draw, total, w, h, fadeIn = 0 } = await { classique: buildScenes, premium: buildPremium, social: buildSocial }[style]();
     $("eta").textContent = Math.round(total);
-    const cvs = $("cv"); cvs.width = w; cvs.height = h; cvs.classList.toggle("v", h > w); $("vid").classList.toggle("v", h > w);
+    const cvs = $("cv"); cvs.width = w; cvs.height = h; for (const el of [cvs, $("vid")]) { el.classList.toggle("v", h > w); el.classList.toggle("h", w > h); }
     const g = cvs.getContext("2d"), ac = new AudioContext(), dest = ac.createMediaStreamDestination();
     let buf = null;
     if (music !== "aucune") try { buf = await ac.decodeAudioData(await (music === "perso" ? mfile.arrayBuffer() : (await fetch(MUSIC)).arrayBuffer())); }
@@ -586,7 +595,7 @@ $("go").onclick = async () => {
     rec.stop(); await done; ac.close();
     const blob = new Blob(chunks, { type: rec.mimeType || "video/webm" });
     $("vid").src = $("dl").href = URL.createObjectURL(blob);
-    $("dl").download = `${slug(D.titre + " " + D.ville) || "video"}${{ premium: "-premium", social: "-reseaux" }[style] || ""}.${blob.type.includes("mp4") ? "mp4" : "webm"}`;
+    $("dl").download = `${slug(D.titre + " " + D.ville) || "video"}${({ premium: "-premium" + ({ vertical: "-vertical", paysage: "-paysage" }[O.fmt] || ""), social: "-reseaux" })[style] || ""}.${blob.type.includes("mp4") ? "mp4" : "webm"}`;
     show("result");
   } catch (e) { console.error(e); alert("Oups, la création a échoué : " + e.message); show("editor"); }
 };
