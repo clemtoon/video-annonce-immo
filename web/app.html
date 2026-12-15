@@ -2,7 +2,7 @@
 <html lang="fr"><head><meta charset="utf-8"><title>Créer une vidéo d'annonce</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{--o:#F05A0F;--n:#28285A}
 *{box-sizing:border-box}
@@ -30,11 +30,18 @@ input[type=text]:focus{border-color:var(--o);outline:0}
 .slide button:hover{background:var(--o);color:#fff}
 .bar{height:18px;background:#e5e0dc;border-radius:9px;overflow:hidden;margin:14px 0}.bar i{display:block;height:100%;width:0;background:var(--o)}
 canvas{width:min(480px,100%);border-radius:12px;display:block;margin:0 auto}
+canvas.v{width:auto;height:min(70vh,640px);max-width:100%}video.v{width:auto;max-height:70vh}
+.styles{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.sty{position:relative;display:block;cursor:pointer}.sty input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.sty .in{display:flex;gap:14px;align-items:center;min-height:92px;padding:14px;border:3px solid #e5e0dc;border-radius:14px;background:#fff}
+.sty input:checked+.in{border-color:var(--o);background:#fff7f2}.sty input:focus-visible+.in{outline:3px solid var(--n);outline-offset:2px}
+.sty .ar{flex:none;height:48px;aspect-ratio:1;border:2px solid var(--n);border-radius:4px;background:#f6f4f2}.sty .ar.v{aspect-ratio:9/16}
+.sty b{display:block;font-size:18px}.sty small{display:block;color:#555;font-size:13px;line-height:1.4}
 video{width:min(540px,100%);border-radius:12px;display:block;margin:0 auto 18px}
 .c{text-align:center}.small{color:#777;font-size:14px}
 </style></head><body><main>
 <h1>Vidéo d'annonce <span>immobilière</span></h1>
-<p class="small" style="margin:0 0 20px">Transformez une annonce SeLoger en vidéo carrée 1080×1080 pour les réseaux sociaux.</p>
+<p class="small" style="margin:0 0 20px">Transformez une annonce SeLoger en vidéo pour les réseaux sociaux.</p>
 
 <section id="drop" class="card">
   <p>Glissez ici la page SeLoger enregistrée (Ctrl+S)</p>
@@ -54,6 +61,12 @@ video{width:min(540px,100%);border-radius:12px;display:block;margin:0 auto 18px}
   <h2>3. Les diapositives <span class="small" id="count"></span></h2>
   <div class="card"><div id="slides"></div>
     <p class="small" style="margin:14px 0 8px">Cliquez pour ajouter une photo (8 maximum)</p><div class="grid" id="others"></div></div>
+  <h2>4. Style du montage</h2>
+  <div class="card styles" role="radiogroup" aria-label="Style du montage">
+    <label class="sty"><input type="radio" name="style" value="classique" checked><span class="in"><span class="ar"></span><span><b>Classique</b><small>Carré 1:1 · ≈ 26 s<br>le montage actuel</small></span></span></label>
+    <label class="sty"><input type="radio" name="style" value="premium"><span class="in"><span class="ar"></span><span><b>Premium</b><small>Carré 1:1 · ≈ 30 s<br>élégant, cinématographique</small></span></span></label>
+    <label class="sty"><input type="radio" name="style" value="social"><span class="in"><span class="ar v"></span><span><b>Réseaux sociaux</b><small>Vertical 9:16 · ≈ 15 s<br>Instagram Reels, Stories, TikTok</small></span></span></label>
+  </div>
   <div class="c" style="margin-top:28px"><button class="btn big" id="go">Créer la vidéo</button></div>
 </section>
 
@@ -128,14 +141,14 @@ function cover(img, w, h = w) {  // center-crop to w x h
 
 // ---------- drawing (port of render.py) ----------
 const ease = x => 1 - (1 - Math.min(Math.max(x, 0), 1)) ** 3;
-const F = (sz, b) => `${b ? 600 : 400} ${sz}px Poppins,"Segoe UI",sans-serif`;
+const F = (sz, b) => `${typeof b === "number" ? b : b ? 600 : 400} ${sz}px Poppins,"Segoe UI",sans-serif`;
 function fit(g, t, size, maxw, b) { g.font = F(size, b); while (g.measureText(t).width > maxw && size > 12) g.font = F(size -= 2, b); }
 function text(g, x, y, t, size, b, { fill = "#fff", shadow = false, maxw = 1000 } = {}) {
   g.save(); fit(g, t, size, maxw, b); g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = fill;
   if (shadow) { g.shadowColor = "rgba(0,0,0,.67)"; g.shadowBlur = 6; g.shadowOffsetX = 2; g.shadowOffsetY = 3; }
   g.fillText(t, x, y); g.restore();
 }
-function layer(fn) { const c = mk(), g = c.getContext("2d"); fn(g); return c; }
+function layer(fn, w = W, h = w) { const c = mk(w, h), g = c.getContext("2d"); fn(g); return c; }
 function portrait(g, circ, cx, cy) {  // circ = agent photo already cropped to 250x250
   g.save(); g.beginPath(); g.arc(cx, cy, 125, 0, 7); g.clip(); g.drawImage(circ, cx - 125, cy - 125); g.restore();
   g.strokeStyle = "#fff"; g.lineWidth = 2; g.beginPath(); g.arc(cx, cy, 152, 0, 7); g.stroke();
@@ -227,7 +240,183 @@ async function buildScenes() {
     } else scenes[si][1](g, lt);
     g.drawImage(logo, 410, 0, 260, lh);
   };
-  return { draw, total };
+  return { draw, total, w: W, h: W };
+}
+
+// ---------- shared by Premium and Réseaux sociaux ----------
+const PAD = 24, MC = mk(8, 8).getContext("2d"), L = (a, b, p) => a + (b - a) * p;
+const eio = x => (x = Math.min(Math.max(x, 0), 1)) < .5 ? 4 * x ** 3 : 1 - (2 - 2 * x) ** 3 / 2;
+const back = x => { x = Math.min(Math.max(x, 0), 1) - 1; return 1 + 2.70158 * x ** 3 + 1.70158 * x ** 2; };  // ease-out-back
+const fade = (lt, dl, d = .9) => ease((lt - dl) / d);
+function tx(t, size, wt, { fill = "#fff", ls = 0, maxw = 960, shadow = 0 } = {}) {  // text -> tight canvas with PAD margin; c.tw = text width
+  const set = g => { g.letterSpacing = ls + "px"; g.font = F(size, wt); };
+  set(MC); while (MC.measureText(t).width > maxw && size > 14) { size -= 2; set(MC); }
+  const tw = Math.ceil(MC.measureText(t).width), c = mk(tw + 2 * PAD, Math.ceil(size * 1.6)), g = c.getContext("2d");
+  set(g); g.textBaseline = "middle"; g.fillStyle = fill;
+  if (shadow) { g.shadowColor = "rgba(0,0,0,.6)"; g.shadowBlur = shadow; g.shadowOffsetY = 3; }
+  g.fillText(t, PAD, c.height / 2); c.tw = tw; return c;
+}
+const T = (t, ...a) => t ? tx(t, ...a) : null;
+const put = (g, c, x, y, al, a = 1, dy = 0) => {  // al "l": text starts at x, else centred on x; y = vertical centre
+  if (!c || a <= 0) return; g.globalAlpha = a; g.drawImage(c, al === "l" ? x - PAD : x - c.width / 2, y - c.height / 2 + dy); g.globalAlpha = 1;
+};
+const pop = (g, c, x, y, lt, dl = 0) => {  // quick pop-in (scale + fade) centred on x,y
+  const p = back((lt - dl) / .4), a = ease((lt - dl) / .15), s = L(.6, 1, p); if (!c || a <= 0) return;
+  g.save(); g.globalAlpha = a; g.translate(x, y); g.scale(s, s); g.drawImage(c, -c.width / 2, -c.height / 2); g.restore();
+};
+function wrap(t, size, wt, maxw, max = 2) {
+  MC.letterSpacing = "0px"; MC.font = F(size, wt); const lines = []; let cur = "";
+  for (const w of (t || "").split(/\s+/).filter(Boolean)) { if (MC.measureText(cur + " " + w).width > maxw && cur) { lines.push(cur); cur = w; } else cur = (cur + " " + w).trim(); }
+  if (cur) lines.push(cur);
+  const n = lines.length, prev = (lines[n - 2] || "").split(" ");  // no orphan: "Maison familiale à / vendre" -> "Maison familiale / à vendre"
+  if (n > 1 && !lines[n - 1].includes(" ") && prev.length > 1 && MC.measureText(prev.at(-1) + " " + lines[n - 1]).width <= maxw) { lines[n - 1] = prev.pop() + " " + lines[n - 1]; lines[n - 2] = prev.join(" "); }
+  if (lines.length > max) { lines.length = max; lines[max - 1] += "…"; }
+  return lines;
+}
+function prep(img, w, h) {  // cover-scaled copy (keeps the overflow, so view() can pan inside it)
+  const k = Math.max(w / img.width, h / img.height), c = mk(Math.ceil(img.width * k), Math.ceil(img.height * k));
+  c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); return c;
+}
+function view(g, c, w, h, p, z0, z1, a0, a1) {  // zoom z0->z1 while panning a0->a1 (0..1) across the horizontal slack
+  const z = L(z0, z1, p), sw = w / z, sh = h / z;
+  g.drawImage(c, (c.width - sw) * L(a0, a1, p), (c.height - sh) / 2, sw, sh, 0, 0, w, h);
+}
+const blurBg = (img, w, h, px, dark) => layer(g => {  // blurred on a 1/4-size canvas (cheap), then darkened
+  const s = mk(w >> 2, h >> 2), sg = s.getContext("2d"), c = prep(img, s.width * 1.25, s.height * 1.25);
+  sg.filter = `blur(${px / 4}px)`; sg.drawImage(c, (s.width - c.width) / 2, (s.height - c.height) / 2);
+  g.drawImage(s, 0, 0, w, h); g.fillStyle = dark; g.fillRect(0, 0, w, h);
+}, w, h);
+const disc = (im, r, lw = 0) => layer(g => {  // circle-cropped portrait, optional orange ring
+  const m = r + 20; g.save(); g.beginPath(); g.arc(m, m, r, 0, 7); g.clip(); g.drawImage(cover(im, 2 * r), m - r, m - r); g.restore();
+  if (lw) { g.strokeStyle = OR; g.lineWidth = lw; g.beginPath(); g.arc(m, m, r + 14, 0, 7); g.stroke(); }
+}, 2 * (r + 20));
+const num = v => (String(v ?? "").match(/\d+/) || [""])[0];
+function facts() {  // key figures; D.surface/pieces/chambres if the parser provides them, else read back from the slides
+  const find = (rx, k) => D.slides.map(s => (s[k] || "").match(rx)).find(Boolean) || [];
+  const p = num(D.pieces), c = num(D.chambres) || find(/^(\d+) chambres/, "titre")[1] || "";
+  return [D.surface || find(/([\d ]+ m²) habitables/, "texte")[1], p && `${p} pièce${p > 1 ? "s" : ""}`, c && `${c} chambre${c > 1 ? "s" : ""}`].filter(Boolean);
+}
+async function loadAssets(slides) {
+  const cv = D.cover, imgs = {};
+  await Promise.all([...new Set([cv, ...slides.map(s => s.p)])].map(async i => { try { imgs[i] = await loadPhoto(D.photos[i].url); } catch { } }));
+  if (!imgs[cv]) throw new Error("Impossible de charger la photo de couverture (vérifiez votre connexion internet).");
+  const [logo, agentImg] = await Promise.all([load(LOGO), load(AGENT_IMG)]);
+  return { cv, imgs, logo, agentImg, ag: { nom: "Agent", email: "", site: "", telephone: "", ...AGENT }, sl: slides.filter(s => imgs[s.p]) };
+}
+
+// ---------- Premium: 1080x1080, dissolves, ≈ 30 s with 5 photos ----------
+async function buildPremium() {
+  const { cv, imgs, logo, agentImg, ag, sl } = await loadAssets(D.slides), OV = .9, SL = 3.7, cov = prep(imgs[cv], W, W), lh = logo.height * 160 / logo.width;
+  const fx = layer(g => {  // vignette + dark bottom gradient + light warm grade
+    const r = g.createRadialGradient(540, 540, 330, 540, 540, 780), b = g.createLinearGradient(0, 520, 0, W);
+    r.addColorStop(0, "rgba(0,0,0,0)"); r.addColorStop(1, "rgba(0,0,0,.5)"); b.addColorStop(0, "rgba(0,0,0,0)"); b.addColorStop(1, "rgba(0,0,0,.7)");
+    for (const f of [r, b, "rgba(255,150,60,.05)"]) { g.fillStyle = f; g.fillRect(0, 0, W, W); }
+  });
+  // INTRO (4 s): fade from black, title lines fade up, orange line draws, then location
+  const tl = wrap(D.titre, 84, 300, 900).map(l => tx(l, 84, 300, { shadow: 16, ls: 2 })), n = tl.length, ry = 480 + n * 52 + 30;
+  const locC = T([D.ville, D.quartier].filter(Boolean).join("  ·  ").toUpperCase(), 30, 500, { ls: 9, shadow: 8 });
+  const intro = (g, lt, d) => {
+    view(g, cov, W, W, eio(lt / d), 1, 1.08, .4, .6); g.fillStyle = "rgba(0,0,0,.3)"; g.fillRect(0, 0, W, W); g.drawImage(fx, 0, 0);
+    tl.forEach((c, i) => { const a = fade(lt, .7 + i * .45); put(g, c, 540, 480 + (i - (n - 1) / 2) * 104, "c", a, (1 - a) * 30); });
+    const w = 200 * eio((lt - 2) / .8), a = fade(lt, 2.6); g.fillStyle = OR; g.fillRect(540 - w / 2, ry, w, 3); put(g, locC, 540, ry + 60, "c", a, (1 - a) * 20);
+    g.globalAlpha = 1 - ease(lt / 1.2); g.fillStyle = "#000"; g.fillRect(0, 0, W, W); g.globalAlpha = 1;
+  };
+  // KEY FIGURES (3 s): number + spaced label, orange dividers; never the price
+  const figs = facts().map(f => { const m = f.match(/^([\d\s]+?)\s*([^\d\s].*)?$/) || [0, f]; return { big: tx(m[1].trim(), 150, 300, { shadow: 12 }), lab: T((m[2] || "").toUpperCase(), 28, 500, { fill: OR, ls: 9 }) }; });
+  const figBg = blurBg(imgs[(sl[0] || { p: cv }).p], W, W, 50, "rgba(8,10,30,.62)");
+  const figScene = (g, lt) => {
+    g.drawImage(figBg, 0, 0);
+    figs.forEach((f, i) => {
+      const y = 540 + (i - (figs.length - 1) / 2) * 260, dl = .3 + i * .7, a = fade(lt, dl), w = 120 * eio((lt - dl - .3) / .6);
+      put(g, f.big, 540, y - 20, "c", a, (1 - a) * 30); put(g, f.lab, 540, y + 75, "c", a, (1 - a) * 30);
+      if (i < figs.length - 1) { g.fillStyle = OR; g.fillRect(540 - w / 2, y + 130, w, 2); }
+    });
+  };
+  // PHOTO (3.7 s each, +0.9 s dissolve into the next): lower-third bottom-left
+  const slide = (s, i) => {
+    const im = prep(imgs[s.p], W, W), lab = T((s.titre || "").toUpperCase(), 26, 500, { fill: OR, ls: 7, maxw: 860 });
+    const lines = wrap(s.texte, 46, 400, 800).map(l => tx(l, 46, 400, { shadow: 12, maxw: 880 }));
+    const top = 960 - (lab ? 40 : 0) - 38 - lines.length * 62, ry = top + (lab ? 40 : 0) + 6;
+    return (g, lt, d) => {
+      view(g, im, W, W, eio(lt / d), 1, 1.07, i % 2 ? .65 : .35, i % 2 ? .35 : .65); g.drawImage(fx, 0, 0);
+      const o = 1 - ease((lt - SL + .5) / .5), a = fade(lt, .45), w = 72 * eio((lt - .65) / .5);  // o: fade out before the dissolve
+      put(g, lab, 96, top + 20, "l", a * o, (1 - a) * 24);
+      if (lab || lines.length) { g.globalAlpha = o; g.fillStyle = OR; g.fillRect(96, ry, w, 3); g.globalAlpha = 1; }
+      lines.forEach((c, k) => { const b = fade(lt, .85 + k * .15); put(g, c, 96, ry + 40 + k * 62, "l", b * o, (1 - b) * 24); });
+    };
+  };
+  // OUTRO (5 s): blurred dark cover, ring draws around the portrait, contact details, fade to black (in draw)
+  const bgO = blurBg(imgs[cv], W, W, 60, "rgba(12,12,40,.8)"), face = disc(agentImg, 140);
+  const rows = [[T(ag.nom, 68, 500, { ls: 1, maxw: 900 }), 600, .9], [T("CONSEILLÈRE IMMOBILIÈRE OPTIMHOME", 22, 500, { ls: 7, fill: "rgba(255,255,255,.7)" }), 658, 1.1],
+    [T(ag.email, 30, 300, { ls: 1, maxw: 900 }), 770, 1.5], [T(ag.site.replace(/^https?:\/\//, ""), 30, 300, { ls: 1, maxw: 900 }), 820, 1.7],
+    [T(ag.telephone, 30, 300, { ls: 1 }), 870, 1.9], [T("Contactez-moi pour organiser une visite", 34, 500, { fill: OR, maxw: 940 }), 980, 2.7]];
+  const outro = (g, lt) => {
+    g.drawImage(bgO, 0, 0); g.globalAlpha = ease(lt / .8); g.drawImage(face, 380, 170); g.globalAlpha = 1;
+    g.strokeStyle = OR; g.lineWidth = 3; g.beginPath(); g.arc(540, 330, 164, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * eio((lt - .3) / 1.5)); g.stroke();
+    rows.forEach(([c, y, dl]) => { const a = fade(lt, dl); put(g, c, 540, y, "c", a, (1 - a) * 20); });
+    const w = 60 * eio((lt - 1.3) / .5); g.fillStyle = OR; g.fillRect(540 - w / 2, 710, w, 2);
+  };
+  const scenes = [[4, intro], ...(figs.length ? [[3, figScene]] : []), ...sl.map((s, i) => [SL, slide(s, i)]), [5, outro]];
+  const starts = scenes.map((_, i) => scenes.slice(0, i).reduce((a, s) => a + s[0], 0)), total = starts.at(-1) + 5, scr = mk(), sg = scr.getContext("2d");
+  const draw = (g, t) => {  // each scene is dissolved in over the previous one during its first OV seconds
+    scenes.forEach(([adv, fn], i) => {
+      const lt = t - starts[i], last = i === scenes.length - 1, d = last ? adv : adv + OV;
+      if (lt < 0 || lt > d) return;
+      if (i && lt < OV) { sg.clearRect(0, 0, W, W); fn(sg, lt, d); g.globalAlpha = ease(lt / OV); g.drawImage(scr, 0, 0); g.globalAlpha = 1; } else fn(g, lt, d);
+    });
+    g.globalAlpha = .9; g.drawImage(logo, 460, 0, 160, lh); g.globalAlpha = ease((t - total + .9) / .9); g.fillStyle = "#000"; g.fillRect(0, 0, W, W); g.globalAlpha = 1;
+  };
+  return { draw, total, w: W, h: W, fadeIn: 1 };
+}
+
+// ---------- Réseaux sociaux: 1080x1920, ≈ 15 s with 5 photos. Safe zones: nothing in the top 250 px / bottom 420 px ----------
+async function buildSocial() {
+  const H = 1920, TRS = .28, SL = 1.7, { cv, imgs, logo, agentImg, ag, sl } = await loadAssets(D.slides.slice(0, 5));
+  const lh = logo.height * 240 / logo.width, lg = g => g.drawImage(logo, 420, 262, 240, lh), cov = prep(imgs[cv], W, H);
+  const fx = layer(g => {
+    const a = g.createLinearGradient(0, 0, 0, 800), b = g.createLinearGradient(0, 1000, 0, H);
+    a.addColorStop(0, "rgba(0,0,0,.55)"); a.addColorStop(1, "rgba(0,0,0,0)"); b.addColorStop(0, "rgba(0,0,0,0)"); b.addColorStop(1, "rgba(0,0,0,.6)");
+    g.fillStyle = a; g.fillRect(0, 0, W, 800); g.fillStyle = b; g.fillRect(0, 1000, W, 920);
+  }, W, H);
+  // HOOK (0–2 s): cover punches in, orange "À VENDRE" block, title, city
+  const sale = tx(/louer/i.test(D.titre) ? "À LOUER" : "À VENDRE", 88, 700, { ls: 3 }), name = D.titre.replace(/\s+à\s+(vendre|louer)\s*$/i, "") || D.titre;
+  const tag = layer(g => { g.fillStyle = OR; g.fillRect(0, 0, 9999, 9999); g.drawImage(sale, 12, -10); }, sale.width + 24, sale.height - 20);
+  const tl = wrap(name, 96, 700, 920).map(l => tx(l, 96, 700, { shadow: 18, maxw: 960 })), n = tl.length;
+  const city = T([D.ville, D.quartier].filter(Boolean).join(" · ").toUpperCase(), 54, 600, { ls: 5, shadow: 12, maxw: 960 });
+  const hook = (g, lt) => {
+    view(g, cov, W, H, lt / 2, 1.18, 1, .3, .7); g.fillStyle = "rgba(0,0,0,.25)"; g.fillRect(0, 0, W, H); g.drawImage(fx, 0, 0);
+    pop(g, tag, 540, 640, lt, .05); tl.forEach((c, i) => pop(g, c, 540, 820 + i * 115, lt, .25 + i * .12)); pop(g, city, 540, 820 + n * 115 + 40, lt, .5); lg(g);
+  };
+  // PHOTOS (1.7 s each, max 5): full height, pans across the width; caption in the upper-middle safe area
+  const slide = (s, i) => {
+    const im = prep(imgs[s.p], W, H), tt = T((s.titre || "").toUpperCase(), 84, 700, { shadow: 14, maxw: 940 });
+    const lines = wrap(s.texte, 46, 500, 880).map(l => tx(l, 46, 500, { shadow: 14, maxw: 960 })), th = tt ? 150 : 0, ch = th + lines.length * 62 + 10;
+    const cap = (tt || lines.length) && layer(g => {
+      if (tt) { g.fillStyle = OR; g.fillRect(540 - tt.tw / 2 - 20, 78, tt.tw + 40, 40); g.drawImage(tt, 540 - tt.width / 2, 75 - tt.height / 2); }  // highlight bar behind the lower half
+      lines.forEach((c, k) => g.drawImage(c, 540 - c.width / 2, th + 31 + k * 62 - c.height / 2));
+    }, W, ch);
+    return (g, lt) => { view(g, im, W, H, lt / SL, 1, 1.12, i % 2, 1 - i % 2); g.drawImage(fx, 0, 0); if (cap) pop(g, cap, 540, 330 + ch / 2, lt, .1); lg(g); };
+  };
+  // KEY FIGURES (1.5 s): stacked big type on orange (no logo: orange on orange)
+  const figs = facts().map(f => tx(f, 130, 700, { maxw: 940 }));
+  const figScene = (g, lt) => { g.fillStyle = OR; g.fillRect(0, 0, W, H); figs.forEach((c, i) => pop(g, c, 540, 960 + (i - (figs.length - 1) / 2) * 210, lt, i * .18)); };
+  // OUTRO (3 s): portrait, name, phone as the call to action
+  const bgO = blurBg(imgs[cv], W, H, 60, "rgba(20,20,60,.8)"), face = disc(agentImg, 220, 8);
+  const rows = [[T(ag.nom, 76, 700, { maxw: 940 }), 1010, .5], [T("Contactez-moi", 54, 500, { fill: OR }), 1110, .7], [T(ag.telephone, 120, 700, { maxw: 980 }), 1240, .9]];
+  const outro = (g, lt) => { g.drawImage(bgO, 0, 0); pop(g, face, 540, 640, lt); rows.forEach(([c, y, dl]) => pop(g, c, 540, y, lt, dl)); lg(g); };
+  const scenes = [[2, hook], ...sl.map((s, i) => [SL, slide(s, i)]), ...(figs.length ? [[1.5, figScene]] : []), [3, outro]];
+  const total = scenes.reduce((a, s) => a + s[0], 0);
+  const draw = (g, t) => {  // whip transition (0.28 s): previous scene is pushed out left, orange bar on the seam
+    let si = 0, s0 = 0;
+    while (si < scenes.length - 1 && t >= s0 + scenes[si][0]) s0 += scenes[si++][0];
+    const lt = t - s0;
+    if (si && lt < TRS) {
+      const off = Math.round(W * (1 - eio(lt / TRS)));
+      g.save(); g.translate(off - W, 0); scenes[si - 1][1](g, scenes[si - 1][0]); g.restore();
+      g.save(); g.translate(off, 0); scenes[si][1](g, lt); g.restore(); g.fillStyle = OR; g.fillRect(off, 0, 14, H);
+    } else scenes[si][1](g, lt);
+  };
+  return { draw, total, w: W, h: H };
 }
 
 // ---------- recording ----------
@@ -237,10 +426,12 @@ const slug = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^
 $("go").onclick = async () => {
   show("making"); $("bar").style.width = "0"; $("mtitle").textContent = "Préparation des photos…";
   try {
-    await Promise.all([document.fonts.load('600 40px Poppins'), document.fonts.load('400 32px Poppins')]).catch(() => { });
-    const { draw, total } = await buildScenes();
+    await Promise.all([...[300, 400, 500, 600, 700].map(w => document.fonts.load(`${w} 40px Poppins`))]).catch(() => { });
+    const style = document.querySelector("input[name=style]:checked").value;
+    const { draw, total, w, h, fadeIn = 0 } = await { classique: buildScenes, premium: buildPremium, social: buildSocial }[style]();
     $("eta").textContent = Math.round(total);
-    const cvs = $("cv"), g = cvs.getContext("2d"), ac = new AudioContext(), dest = ac.createMediaStreamDestination();
+    const cvs = $("cv"); cvs.width = w; cvs.height = h; cvs.classList.toggle("v", h > w); $("vid").classList.toggle("v", h > w);
+    const g = cvs.getContext("2d"), ac = new AudioContext(), dest = ac.createMediaStreamDestination();
     let buf = null;
     try { buf = await ac.decodeAudioData(await (await fetch(MUSIC)).arrayBuffer()); } catch (e) { console.warn("musique indisponible", e); }
     buf ||= ac.createBuffer(2, ac.sampleRate, ac.sampleRate);  // looped silence: an empty audio track truncates the MP4
@@ -253,6 +444,7 @@ $("go").onclick = async () => {
     const t0 = ac.currentTime + .1;
     if (buf) {
       const src = ac.createBufferSource(), gain = ac.createGain(); src.buffer = buf; src.loop = true;
+      if (fadeIn) { gain.gain.setValueAtTime(0, t0); gain.gain.linearRampToValueAtTime(1, t0 + fadeIn); }  // music fade-in
       gain.gain.setValueAtTime(1, t0 + total - 1); gain.gain.linearRampToValueAtTime(0, t0 + total);
       src.connect(gain).connect(dest); src.start(t0);
     }
@@ -265,7 +457,7 @@ $("go").onclick = async () => {
     rec.stop(); await done; ac.close();
     const blob = new Blob(chunks, { type: rec.mimeType || "video/webm" });
     $("vid").src = $("dl").href = URL.createObjectURL(blob);
-    $("dl").download = `${slug(D.titre + " " + D.ville) || "video"}.${blob.type.includes("mp4") ? "mp4" : "webm"}`;
+    $("dl").download = `${slug(D.titre + " " + D.ville) || "video"}${{ premium: "-premium", social: "-reseaux" }[style] || ""}.${blob.type.includes("mp4") ? "mp4" : "webm"}`;
     show("result");
   } catch (e) { console.error(e); alert("Oups, la création a échoué : " + e.message); show("editor"); }
 };

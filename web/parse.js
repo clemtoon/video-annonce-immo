@@ -52,7 +52,7 @@ function parse(html) {
   const S = c.sections || {}, hf = S.hardFacts || {}, raw = c.rawData || {};
   const kf = (hf.keyfacts || []).map(txt).join(" | ");
   const pick = rx => ((kf.match(rx) || [])[1] || "").trim();
-  const info = { surface: pick(/([\d ]+ m²)(?! de terrain)/), terrain: pick(/([\d ]+ m²) de terrain/), chambres: pick(/(\d+) chambre/) };
+  const info = { surface: pick(/([\d ]+ m²)(?! de terrain)/), terrain: pick(/([\d ]+ m²) de terrain/), chambres: pick(/(\d+) chambre/), pieces: pick(/(\d+) pi[eè]ce/) };
   if (info.terrain && info.surface.endsWith(info.terrain)) info.surface = "";
   const addr = (S.location || {}).address || {};
   let kind = { Maison: "Maison", Appartement: "Appartement" }[raw.propertyTypeLabel] || hf.shortTitle || "Bien";
@@ -60,6 +60,6 @@ function parse(html) {
   const verb = raw.distributionType === "RENT" ? "à louer" : "à vendre";
   const desc = (((S.description || {}).description) || "").replace(/\r/g, "").split("\n\n")
     .filter(p => !/^(Les informations sur les risques|Contactez)/.test(p.trim())).join("\n\n");
-  return { titre: `${kind} ${verb}`.slice(0, 30), ville: addr.city || "", quartier: addr.district || "", photos, slides: slidesOf(photos, desc, info) };
+  return { titre: `${kind} ${verb}`.slice(0, 30), ville: addr.city || "", quartier: addr.district || "", surface: info.surface, pieces: info.pieces, chambres: info.chambres, photos, slides: slidesOf(photos, desc, info) };
 }
 if (typeof module !== "undefined") module.exports = { parse };
