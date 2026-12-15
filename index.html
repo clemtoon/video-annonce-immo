@@ -19,7 +19,9 @@ ol{margin:18px auto 0;display:inline-block;text-align:left;font-size:16px;line-h
 .hide{display:none!important}
 .row{display:flex;gap:14px;flex-wrap:wrap}.row label{flex:1;min-width:200px;font-weight:600;font-size:14px}
 input[type=text]{width:100%;padding:10px 12px;border:2px solid #ddd;border-radius:10px;font:16px Poppins,"Segoe UI",sans-serif;color:var(--n)}
-input[type=text]:focus{border-color:var(--o);outline:0}
+input[type=text]:focus,select:focus{border-color:var(--o);outline:0}
+select{width:100%;padding:10px 12px;border:2px solid #ddd;border-radius:10px;font:16px Poppins,"Segoe UI",sans-serif;color:var(--n);background:#fff}
+.row label.chk{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.chk input[type=checkbox]{width:22px;height:22px;accent-color:var(--o)}.chk input[type=text]{flex:1;min-width:140px;width:auto}
 .strip{display:flex;gap:8px;overflow-x:auto;padding-bottom:8px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
 .ph{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px;cursor:pointer;border:4px solid transparent;display:block}
@@ -66,6 +68,17 @@ video{width:min(540px,100%);border-radius:12px;display:block;margin:0 auto 18px}
     <label class="sty"><input type="radio" name="style" value="classique" checked><span class="in"><span class="ar"></span><span><b>Classique</b><small>Carré 1:1 · ≈ 26 s<br>le montage actuel</small></span></span></label>
     <label class="sty"><input type="radio" name="style" value="premium"><span class="in"><span class="ar"></span><span><b>Premium</b><small>Carré 1:1 · ≈ 30 s<br>élégant, cinématographique</small></span></span></label>
     <label class="sty"><input type="radio" name="style" value="social"><span class="in"><span class="ar v"></span><span><b>Réseaux sociaux</b><small>Vertical 9:16 · ≈ 15 s<br>Instagram Reels, Stories, TikTok</small></span></span></label>
+  </div>
+  <h2>5. Options</h2>
+  <div class="card row">
+    <label>Rythme des photos<select id="o-rythme"><option value="1.35">Lent</option><option value="1" selected>Normal</option><option value="0.75">Rapide</option></select></label>
+    <label>Musique<select id="o-music"><option value="incluse" selected>Musique incluse</option><option value="perso">Ma musique (fichier MP3)…</option><option value="aucune">Sans musique</option></select>
+      <input type="file" id="o-mfile" accept="audio/*" class="hide"><span class="small" id="o-mname"></span></label>
+    <label>Message de fin<input type="text" id="o-fin" value="Contactez-moi pour organiser une visite"></label>
+  </div>
+  <div class="card row" style="margin-top:12px">
+    <label class="chk"><input type="checkbox" id="o-prix"> Afficher le prix <input type="text" id="o-pval" placeholder="ex. 620 000 €"></label>
+    <label class="chk"><input type="checkbox" id="o-facts" checked> Afficher les chiffres clés <span class="small">(surface, pièces, chambres · Premium et Réseaux sociaux)</span></label>
   </div>
   <div class="c" style="margin-top:28px"><button class="btn big" id="go">Créer la vidéo</button></div>
 </section>
@@ -147,7 +160,7 @@ function parse(html) {
   const verb = raw.distributionType === "RENT" ? "à louer" : "à vendre";
   const desc = (((S.description || {}).description) || "").replace(/\r/g, "").split("\n\n")
     .filter(p => !/^(Les informations sur les risques|Contactez)/.test(p.trim())).join("\n\n");
-  return { titre: `${kind} ${verb}`.slice(0, 30), ville: addr.city || "", quartier: addr.district || "", surface: info.surface, pieces: info.pieces, chambres: info.chambres, photos, slides: slidesOf(photos, desc, info) };
+  return { titre: `${kind} ${verb}`.slice(0, 30), ville: addr.city || "", quartier: addr.district || "", surface: info.surface, pieces: info.pieces, chambres: info.chambres, prix: txt((hf.price || {}).formatted), photos, slides: slidesOf(photos, desc, info) };
 }
 if (typeof module !== "undefined") module.exports = { parse };
 
@@ -159,7 +172,11 @@ const LOGO="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAQQAAABOCAYAAADGvGi0AA
 };
 const $ = id => document.getElementById(id), W = 1080, FPS = 25, TR = .4, S = 1188, OR = "#FF5C00", NAVY = "#28285A", MAX = 8;
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-let D = null;  // {titre, ville, quartier, photos, cover, slides:[{p,titre,texte}]}
+let D = null;  // {titre, ville, quartier, prix, photos, cover, slides:[{p,titre,texte}]}
+let O = { r: 1, prix: "", facts: true, fin: "" };  // montage options, read from step 5 when "Créer la vidéo" is clicked
+$("o-music").onchange = e => { if (e.target.value === "perso") $("o-mfile").click(); };
+$("o-mfile").onchange = e => $("o-mname").textContent = e.target.files[0]?.name || "";
+$("o-pval").oninput = () => $("o-prix").checked = !!$("o-pval").value.trim();
 
 // ---------- UI ----------
 async function open(file) {
@@ -167,6 +184,7 @@ async function open(file) {
   try { D = parse(await file.text()); } catch (e) { $("err").textContent = e.message; return; }
   D.cover = 0; D.slides = D.slides.slice(0, MAX);
   for (const k of ["titre", "ville", "quartier"]) $(k).value = D[k];
+  $("o-pval").value = D.prix || "";
   $("drop").classList.add("hide"); $("editor").classList.remove("hide"); list();
 }
 const ph = (i, cls = "") => `<img class="ph ${cls}" loading="lazy" data-p="${i}" src="${esc(D.photos[i].url)}" alt="">`;
@@ -271,6 +289,7 @@ async function buildScenes() {
     const o = { shadow: true, maxw: 960 }, y = 125;
     text(g, 540, y, D.titre, 48, true, o); text(g, 540, y + 85, ville, 40, false, o);
     if (quartier) text(g, 540, y + 127, quartier, 40, false, o);
+    if (O.prix) text(g, 540, y + (quartier ? 190 : 150), O.prix, 52, true, o);
   });
   const intro = (g, t) => {
     kb(g, cov, t / 6, true); g.fillStyle = "rgba(0,0,0,.25)"; g.fillRect(0, 0, W, W);
@@ -281,7 +300,7 @@ async function buildScenes() {
   const slide = (s, i) => {
     const im = cover(imgs[s.p], S), cap = s.titre || s.texte ? captionLayer(s.titre, s.texte) : null;
     return (g, t) => {
-      kb(g, im, t / 3, i % 2 === 0);
+      kb(g, im, t / (3 * O.r), i % 2 === 0);
       const e = ease((t - .5) / .35);
       if (cap && e > 0) { g.globalAlpha = e; g.drawImage(cap, 0, Math.round((1 - e) * 24)); g.globalAlpha = 1; }
     };
@@ -295,8 +314,9 @@ async function buildScenes() {
     portrait(g, circ, 810, 540);
     text(g, 810, 780, ag.nom.toUpperCase(), 44, true, { maxw: 480 });
     [[850, "email"], [890, "site"], [930, "telephone"]].forEach(([y, k]) => text(g, 810, y, ag[k], 26, false, { maxw: 500 }));
+    if (O.fin) text(g, 810, 1000, O.fin, 28, true, { maxw: 500, fill: NAVY });
   });
-  const scenes = [[6, intro], ...D.slides.filter(s => imgs[s.p]).map((s, i) => [3, slide(s, i)]), [5, g => g.drawImage(outro, 0, 0)]];
+  const scenes = [[6, intro], ...D.slides.filter(s => imgs[s.p]).map((s, i) => [3 * O.r, slide(s, i)]), [5, g => g.drawImage(outro, 0, 0)]];
   const total = scenes.reduce((a, s) => a + s[0], 0);
   const draw = (g, t) => {  // t = seconds since start
     let si = 0, s0 = 0;
@@ -364,7 +384,8 @@ const num = v => (String(v ?? "").match(/\d+/) || [""])[0];
 function facts() {  // key figures; D.surface/pieces/chambres if the parser provides them, else read back from the slides
   const find = (rx, k) => D.slides.map(s => (s[k] || "").match(rx)).find(Boolean) || [];
   const p = num(D.pieces), c = num(D.chambres) || find(/^(\d+) chambres/, "titre")[1] || "";
-  return [D.surface || find(/([\d ]+ m²) habitables/, "texte")[1], p && `${p} pièce${p > 1 ? "s" : ""}`, c && `${c} chambre${c > 1 ? "s" : ""}`].filter(Boolean);
+  const f = O.facts ? [D.surface || find(/([\d ]+ m²) habitables/, "texte")[1], p && `${p} pièce${p > 1 ? "s" : ""}`, c && `${c} chambre${c > 1 ? "s" : ""}`] : [];
+  return [...f, O.prix].filter(Boolean);
 }
 async function loadAssets(slides) {
   const cv = D.cover, imgs = {};
@@ -376,7 +397,7 @@ async function loadAssets(slides) {
 
 // ---------- Premium: 1080x1080, dissolves, ≈ 30 s with 5 photos ----------
 async function buildPremium() {
-  const { cv, imgs, logo, agentImg, ag, sl } = await loadAssets(D.slides), OV = .9, SL = 3.7, cov = prep(imgs[cv], W, W), lh = logo.height * 160 / logo.width;
+  const { cv, imgs, logo, agentImg, ag, sl } = await loadAssets(D.slides), OV = .9, SL = 3.7 * O.r, cov = prep(imgs[cv], W, W), lh = logo.height * 160 / logo.width;
   const fx = layer(g => {  // vignette + dark bottom gradient + light warm grade
     const r = g.createRadialGradient(540, 540, 330, 540, 540, 780), b = g.createLinearGradient(0, 520, 0, W);
     r.addColorStop(0, "rgba(0,0,0,0)"); r.addColorStop(1, "rgba(0,0,0,.5)"); b.addColorStop(0, "rgba(0,0,0,0)"); b.addColorStop(1, "rgba(0,0,0,.7)");
@@ -392,12 +413,13 @@ async function buildPremium() {
     g.globalAlpha = 1 - ease(lt / 1.2); g.fillStyle = "#000"; g.fillRect(0, 0, W, W); g.globalAlpha = 1;
   };
   // KEY FIGURES (3 s): number + spaced label, orange dividers; never the price
-  const figs = facts().map(f => { const m = f.match(/^([\d\s]+?)\s*([^\d\s].*)?$/) || [0, f]; return { big: tx(m[1].trim(), 150, 300, { shadow: 12 }), lab: T((m[2] || "").toUpperCase(), 28, 500, { fill: OR, ls: 9 }) }; });
+  const fs = facts(), bs = fs.length > 3 ? 120 : 150, gap = fs.length > 3 ? 225 : 260;
+  const figs = fs.map(f => { const m = f === O.prix ? [0, f, "PRIX"] : f.match(/^([\d\s]+?)\s*([^\d\s].*)?$/) || [0, f]; return { big: tx(m[1].trim(), bs, 300, { shadow: 12 }), lab: T((m[2] || "").toUpperCase(), 28, 500, { fill: OR, ls: 9 }) }; });
   const figBg = blurBg(imgs[(sl[0] || { p: cv }).p], W, W, 50, "rgba(8,10,30,.62)");
   const figScene = (g, lt) => {
     g.drawImage(figBg, 0, 0);
     figs.forEach((f, i) => {
-      const y = 540 + (i - (figs.length - 1) / 2) * 260, dl = .3 + i * .7, a = fade(lt, dl), w = 120 * eio((lt - dl - .3) / .6);
+      const y = 560 + (i - (figs.length - 1) / 2) * gap, dl = .3 + i * .5, a = fade(lt, dl), w = 120 * eio((lt - dl - .3) / .6);
       put(g, f.big, 540, y - 20, "c", a, (1 - a) * 30); put(g, f.lab, 540, y + 75, "c", a, (1 - a) * 30);
       if (i < figs.length - 1) { g.fillStyle = OR; g.fillRect(540 - w / 2, y + 130, w, 2); }
     });
@@ -419,7 +441,7 @@ async function buildPremium() {
   const bgO = blurBg(imgs[cv], W, W, 60, "rgba(12,12,40,.8)"), face = disc(agentImg, 140);
   const rows = [[T(ag.nom, 68, 500, { ls: 1, maxw: 900 }), 600, .9], [T("CONSEILLÈRE IMMOBILIÈRE OPTIMHOME", 22, 500, { ls: 7, fill: "rgba(255,255,255,.7)" }), 658, 1.1],
     [T(ag.email, 30, 300, { ls: 1, maxw: 900 }), 770, 1.5], [T(ag.site.replace(/^https?:\/\//, ""), 30, 300, { ls: 1, maxw: 900 }), 820, 1.7],
-    [T(ag.telephone, 30, 300, { ls: 1 }), 870, 1.9], [T("Contactez-moi pour organiser une visite", 34, 500, { fill: OR, maxw: 940 }), 980, 2.7]];
+    [T(ag.telephone, 30, 300, { ls: 1 }), 870, 1.9], [T(O.fin, 34, 500, { fill: OR, maxw: 940 }), 980, 2.7]];
   const outro = (g, lt) => {
     g.drawImage(bgO, 0, 0); g.globalAlpha = ease(lt / .8); g.drawImage(face, 380, 170); g.globalAlpha = 1;
     g.strokeStyle = OR; g.lineWidth = 3; g.beginPath(); g.arc(540, 330, 164, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * eio((lt - .3) / 1.5)); g.stroke();
@@ -441,7 +463,7 @@ async function buildPremium() {
 
 // ---------- Réseaux sociaux: 1080x1920, ≈ 15 s with 5 photos. Safe zones: nothing in the top 250 px / bottom 420 px ----------
 async function buildSocial() {
-  const H = 1920, TRS = .28, SL = 1.7, { cv, imgs, logo, agentImg, ag, sl } = await loadAssets(D.slides.slice(0, 5));
+  const H = 1920, TRS = .28, SL = 1.7 * O.r, { cv, imgs, logo, agentImg, ag, sl } = await loadAssets(D.slides.slice(0, 5));
   const lh = logo.height * 240 / logo.width, lg = g => g.drawImage(logo, 420, 262, 240, lh), cov = prep(imgs[cv], W, H);
   const fx = layer(g => {
     const a = g.createLinearGradient(0, 0, 0, 800), b = g.createLinearGradient(0, 1000, 0, H);
@@ -472,7 +494,7 @@ async function buildSocial() {
   const figScene = (g, lt) => { g.fillStyle = OR; g.fillRect(0, 0, W, H); figs.forEach((c, i) => pop(g, c, 540, 960 + (i - (figs.length - 1) / 2) * 210, lt, i * .18)); };
   // OUTRO (3 s): portrait, name, phone as the call to action
   const bgO = blurBg(imgs[cv], W, H, 60, "rgba(20,20,60,.8)"), face = disc(agentImg, 220, 8);
-  const rows = [[T(ag.nom, 76, 700, { maxw: 940 }), 1010, .5], [T("Contactez-moi", 54, 500, { fill: OR }), 1110, .7], [T(ag.telephone, 120, 700, { maxw: 980 }), 1240, .9]];
+  const rows = [[T(ag.nom, 76, 700, { maxw: 940 }), 1010, .5], [T(O.fin, 54, 500, { fill: OR, maxw: 960 }), 1110, .7], [T(ag.telephone, 120, 700, { maxw: 980 }), 1240, .9]];
   const outro = (g, lt) => { g.drawImage(bgO, 0, 0); pop(g, face, 540, 640, lt); rows.forEach(([c, y, dl]) => pop(g, c, 540, y, lt, dl)); lg(g); };
   const scenes = [[2, hook], ...sl.map((s, i) => [SL, slide(s, i)]), ...(figs.length ? [[1.5, figScene]] : []), [3, outro]];
   const total = scenes.reduce((a, s) => a + s[0], 0);
@@ -494,6 +516,9 @@ const MIMES = ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4;codecs=avc1.
 const slug = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
 $("go").onclick = async () => {
+  const music = $("o-music").value, mfile = $("o-mfile").files[0];
+  if (music === "perso" && !mfile) { alert("Choisissez votre fichier de musique (étape 5), ou une autre option de musique."); $("o-mfile").click(); return; }
+  O = { r: +$("o-rythme").value, prix: $("o-prix").checked ? $("o-pval").value.trim() : "", facts: $("o-facts").checked, fin: $("o-fin").value.trim() };
   show("making"); $("bar").style.width = "0"; $("mtitle").textContent = "Préparation des photos…";
   try {
     await Promise.all([...[300, 400, 500, 600, 700].map(w => document.fonts.load(`${w} 40px Poppins`))]).catch(() => { });
@@ -503,7 +528,8 @@ $("go").onclick = async () => {
     const cvs = $("cv"); cvs.width = w; cvs.height = h; cvs.classList.toggle("v", h > w); $("vid").classList.toggle("v", h > w);
     const g = cvs.getContext("2d"), ac = new AudioContext(), dest = ac.createMediaStreamDestination();
     let buf = null;
-    try { buf = await ac.decodeAudioData(await (await fetch(MUSIC)).arrayBuffer()); } catch (e) { console.warn("musique indisponible", e); }
+    if (music !== "aucune") try { buf = await ac.decodeAudioData(await (music === "perso" ? mfile.arrayBuffer() : (await fetch(MUSIC)).arrayBuffer())); }
+      catch (e) { console.warn("musique indisponible", e); if (music === "perso") alert("Ce fichier de musique n'a pas pu être lu : la vidéo sera créée sans musique."); }
     buf ||= ac.createBuffer(2, ac.sampleRate, ac.sampleRate);  // looped silence: an empty audio track truncates the MP4
     const stream = cvs.captureStream(FPS); dest.stream.getAudioTracks().forEach(t => stream.addTrack(t));
     const mime = MIMES.find(m => MediaRecorder.isTypeSupported(m)) || "";

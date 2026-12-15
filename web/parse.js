@@ -60,6 +60,6 @@ function parse(html) {
   const verb = raw.distributionType === "RENT" ? "à louer" : "à vendre";
   const desc = (((S.description || {}).description) || "").replace(/\r/g, "").split("\n\n")
     .filter(p => !/^(Les informations sur les risques|Contactez)/.test(p.trim())).join("\n\n");
-  return { titre: `${kind} ${verb}`.slice(0, 30), ville: addr.city || "", quartier: addr.district || "", surface: info.surface, pieces: info.pieces, chambres: info.chambres, photos, slides: slidesOf(photos, desc, info) };
+  return { titre: `${kind} ${verb}`.slice(0, 30), ville: addr.city || "", quartier: addr.district || "", surface: info.surface, pieces: info.pieces, chambres: info.chambres, prix: txt((hf.price || {}).formatted), photos, slides: slidesOf(photos, desc, info) };
 }
 if (typeof module !== "undefined") module.exports = { parse };
