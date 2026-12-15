@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Créer une vidéo d'annonce</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--o:#F05A0F;--n:#28285A}
+*{box-sizing:border-box}
+body{margin:0;font:16px Poppins,"Segoe UI",sans-serif;background:#f6f4f2;color:var(--n)}
+main{max-width:1100px;margin:0 auto;padding:24px}
+h1{font-size:28px;margin:0 0 4px}h1 span{color:var(--o)}h2{font-size:20px;margin:28px 0 10px}
+.card{background:#fff;border-radius:16px;padding:20px;box-shadow:0 2px 12px #0001}
+.btn{background:var(--o);color:#fff;border:0;border-radius:12px;font:600 18px Poppins,"Segoe UI",sans-serif;padding:14px 28px;cursor:pointer;text-decoration:none;display:inline-block}
+.btn:hover{filter:brightness(1.08)}.btn.big{font-size:24px;padding:18px 44px}.btn.ghost{background:#fff;color:var(--o);border:2px solid var(--o)}
+#drop{border:3px dashed var(--o);text-align:center;padding:44px 20px;background:#fff}
+#drop.over{background:#fff1e8}#drop p{font-size:22px;font-weight:600;margin:0 0 18px}
+ol{margin:18px auto 0;display:inline-block;text-align:left;font-size:16px;line-height:1.8}
+#err{color:#b00020;font-weight:600;margin-top:14px}
+.hide{display:none!important}
+.row{display:flex;gap:14px;flex-wrap:wrap}.row label{flex:1;min-width:200px;font-weight:600;font-size:14px}
+input[type=text]{width:100%;padding:10px 12px;border:2px solid #ddd;border-radius:10px;font:16px Poppins,"Segoe UI",sans-serif;color:var(--n)}
+input[type=text]:focus{border-color:var(--o);outline:0}
+.strip{display:flex;gap:8px;overflow-x:auto;padding-bottom:8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.ph{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px;cursor:pointer;border:4px solid transparent;display:block}
+.strip .ph{width:120px;flex:none}.ph.sel{border-color:var(--o)}.ph:hover{filter:brightness(.85)}
+.slide{display:flex;gap:12px;align-items:center;margin-bottom:10px;padding:10px;background:#faf8f6;border-radius:12px}
+.slide img{width:96px;aspect-ratio:4/3;object-fit:cover;border-radius:8px;flex:none}
+.slide .f{flex:1;min-width:0}.slide button{border:0;background:#eee;border-radius:8px;width:38px;height:38px;font-size:18px;cursor:pointer}
+.slide button:hover{background:var(--o);color:#fff}
+.bar{height:18px;background:#e5e0dc;border-radius:9px;overflow:hidden;margin:14px 0}.bar i{display:block;height:100%;width:0;background:var(--o)}
+canvas{width:min(480px,100%);border-radius:12px;display:block;margin:0 auto}
+video{width:min(540px,100%);border-radius:12px;display:block;margin:0 auto 18px}
+.c{text-align:center}.small{color:#777;font-size:14px}
+</style></head><body><main>
+<h1>Vidéo d'annonce <span>immobilière</span></h1>
+<p class="small" style="margin:0 0 20px">Transformez une annonce SeLoger en vidéo carrée 1080×1080 pour les réseaux sociaux.</p>
+
+<section id="drop" class="card">
+  <p>Glissez ici la page SeLoger enregistrée (Ctrl+S)</p>
+  <button class="btn" id="pick">Choisir le fichier</button>
+  <input type="file" id="file" accept=".html,.htm" class="hide">
+  <div id="err"></div>
+  <ol><li>Ouvrir l'annonce sur SeLoger</li><li>Ctrl+S → « Page web complète »</li><li>Glisser le fichier .html ici</li></ol>
+</section>
+
+<section id="editor" class="hide">
+  <h2>1. L'annonce</h2>
+  <div class="card row">
+    <label>Titre<input type="text" id="titre"></label><label>Ville<input type="text" id="ville"></label><label>Quartier<input type="text" id="quartier"></label>
+  </div>
+  <h2>2. Photo de couverture <span class="small">(cliquez sur une photo)</span></h2>
+  <div class="card"><div class="strip" id="covers"></div></div>
+  <h2>3. Les diapositives <span class="small" id="count"></span></h2>
+  <div class="card"><div id="slides"></div>
+    <p class="small" style="margin:14px 0 8px">Cliquez pour ajouter une photo (8 maximum)</p><div class="grid" id="others"></div></div>
+  <div class="c" style="margin-top:28px"><button class="btn big" id="go">Créer la vidéo</button></div>
+</section>
+
+<section id="making" class="card c hide">
+  <h2 style="margin-top:0" id="mtitle">Création de la vidéo…</h2>
+  <canvas id="cv" width="1080" height="1080"></canvas>
+  <div class="bar"><i id="bar"></i></div>
+  <p><b>Gardez cet onglet ouvert pendant la création (≈ <span id="eta">30</span> s)</b></p>
+</section>
+
+<section id="result" class="card c hide">
+  <h2 style="margin-top:0">Votre vidéo est prête !</h2>
+  <video id="vid" controls></video>
+  <a class="btn big" id="dl">Télécharger la vidéo</a>
+  <p><button class="btn ghost" id="back">Modifier l'annonce</button> <button class="btn ghost" id="again">Autre annonce</button></p>
+</section>
+</main>
+<script>
+/*PARSE*/
+/*ASSETS*/
+const $ = id => document.getElementById(id), W = 1080, FPS = 25, TR = .4, S = 1188, OR = "#FF5C00", NAVY = "#28285A", MAX = 8;
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+let D = null;  // {titre, ville, quartier, photos, cover, slides:[{p,titre,texte}]}
+
+// ---------- UI ----------
+async function open(file) {
+  $("err").textContent = "";
+  try { D = parse(await file.text()); } catch (e) { $("err").textContent = e.message; return; }
+  D.cover = 0; D.slides = D.slides.slice(0, MAX);
+  for (const k of ["titre", "ville", "quartier"]) $(k).value = D[k];
+  $("drop").classList.add("hide"); $("editor").classList.remove("hide"); list();
+}
+const ph = (i, cls = "") => `<img class="ph ${cls}" loading="lazy" data-p="${i}" src="${esc(D.photos[i].url)}" alt="">`;
+function list() {
+  $("covers").innerHTML = D.photos.map((_, i) => ph(i, i === D.cover ? "sel" : "")).join("");
+  $("slides").innerHTML = D.slides.map((s, i) => `<div class="slide" data-i="${i}"><img src="${esc(D.photos[s.p].url)}" alt="">
+    <div class="f row"><label>Titre<input type="text" data-k="titre" value="${esc(s.titre)}"></label><label>Texte<input type="text" data-k="texte" value="${esc(s.texte)}"></label></div>
+    <button data-a="up" title="Monter">↑</button><button data-a="down" title="Descendre">↓</button><button data-a="del" title="Retirer">✕</button></div>`).join("");
+  const used = new Set(D.slides.map(s => s.p));
+  $("others").innerHTML = D.photos.map((_, i) => used.has(i) || i === D.cover ? "" : ph(i)).join("");
+  $("count").textContent = `(${D.slides.length}/${MAX})`;
+}
+$("covers").onclick = e => { if (e.target.dataset.p) { D.cover = +e.target.dataset.p; list(); } };
+$("others").onclick = e => { if (e.target.dataset.p && D.slides.length < MAX) { D.slides.push({ p: +e.target.dataset.p, titre: "", texte: "" }); list(); } };
+$("slides").oninput = e => { if (e.target.dataset.k) D.slides[+e.target.closest(".slide").dataset.i][e.target.dataset.k] = e.target.value; };
+$("slides").onclick = e => {
+  const a = e.target.dataset.a, i = a && +e.target.closest(".slide").dataset.i;
+  if (!a) return;
+  if (a === "del") D.slides.splice(i, 1);
+  else { const j = i + (a === "up" ? -1 : 1); if (j < 0 || j >= D.slides.length) return; [D.slides[i], D.slides[j]] = [D.slides[j], D.slides[i]]; }
+  list();
+};
+for (const k of ["titre", "ville", "quartier"]) $(k).oninput = e => D[k] = e.target.value;
+$("pick").onclick = () => $("file").click();
+$("file").onchange = e => e.target.files[0] && open(e.target.files[0]);
+addEventListener("dragover", e => { e.preventDefault(); $("drop").classList.add("over"); });
+addEventListener("dragleave", () => $("drop").classList.remove("over"));
+addEventListener("drop", e => { e.preventDefault(); $("drop").classList.remove("over"); if (e.dataTransfer.files[0]) open(e.dataTransfer.files[0]); });
+const show = id => { for (const s of ["drop", "editor", "making", "result"]) $(s).classList.toggle("hide", s !== id); };
+$("back").onclick = () => show("editor");
+$("again").onclick = () => { $("err").textContent = ""; show("drop"); };
+
+// ---------- images ----------
+const load = (src, cors) => new Promise((ok, ko) => { const i = new Image(); if (cors) i.crossOrigin = "anonymous"; i.onload = () => ok(i); i.onerror = ko; i.src = src; });
+const loadPhoto = async u => { try { return await load(u, true); } catch { return load(u.split("?")[0], true); } };  // retry without the seal
+const mk = (w = W, h = w) => Object.assign(document.createElement("canvas"), { width: w, height: h });
+function cover(img, w, h = w) {  // center-crop to w x h
+  const c = mk(w, h), s = Math.max(w / img.width, h / img.height), iw = img.width * s, ih = img.height * s;
+  c.getContext("2d").drawImage(img, (w - iw) / 2, (h - ih) / 2, iw, ih);
+  return c;
+}
+
+// ---------- drawing (port of render.py) ----------
+const ease = x => 1 - (1 - Math.min(Math.max(x, 0), 1)) ** 3;
+const F = (sz, b) => `${b ? 600 : 400} ${sz}px Poppins,"Segoe UI",sans-serif`;
+function fit(g, t, size, maxw, b) { g.font = F(size, b); while (g.measureText(t).width > maxw && size > 12) g.font = F(size -= 2, b); }
+function text(g, x, y, t, size, b, { fill = "#fff", shadow = false, maxw = 1000 } = {}) {
+  g.save(); fit(g, t, size, maxw, b); g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = fill;
+  if (shadow) { g.shadowColor = "rgba(0,0,0,.67)"; g.shadowBlur = 6; g.shadowOffsetX = 2; g.shadowOffsetY = 3; }
+  g.fillText(t, x, y); g.restore();
+}
+function layer(fn) { const c = mk(), g = c.getContext("2d"); fn(g); return c; }
+function portrait(g, circ, cx, cy) {  // circ = agent photo already cropped to 250x250
+  g.save(); g.beginPath(); g.arc(cx, cy, 125, 0, 7); g.clip(); g.drawImage(circ, cx - 125, cy - 125); g.restore();
+  g.strokeStyle = "#fff"; g.lineWidth = 2; g.beginPath(); g.arc(cx, cy, 152, 0, 7); g.stroke();
+}
+function kb(g, im, p, zin) {  // Ken Burns: slow zoom on a 1188 px square
+  const z = 1 + .08 * (zin ? p : 1 - p), w = S / z, o = (S - w) / 2;
+  g.drawImage(im, o, o, w, w, 0, 0, W, W);
+}
+function captionLayer(titre, texte) {
+  return layer(g => {
+    g.font = F(36); const words = texte.split(/\s+/).filter(Boolean), lines = []; let cur = "";
+    for (const w of words) { if (g.measureText((cur + " " + w).trim()).width > 640 && cur) { lines.push(cur); cur = w; } else cur = (cur + " " + w).trim(); }
+    if (cur) lines.push(cur);
+    lines.length = Math.min(lines.length, 2);
+    const bottom = 880, pad = titre ? 46 : 18; let top = bottom;
+    g.textAlign = "center"; g.textBaseline = "middle";
+    if (lines.length) {
+      let cw = Math.min(Math.max(...lines.map(l => g.measureText(l).width)) + 70, 760);
+      if (titre) cw = Math.max(cw, 480);
+      top = bottom - (lines.length * 48 + pad + 20);
+      g.fillStyle = "#fff"; g.beginPath(); g.roundRect(540 - cw / 2, top, cw, bottom - top, 26); g.fill();
+      g.fillStyle = NAVY; lines.forEach((l, i) => g.fillText(l, 540, top + pad + 24 + i * 48));
+    }
+    if (titre) {
+      g.font = F(40, true);
+      const pw = g.measureText(titre).width + 90, ph = 76, x0 = 540 - pw / 2, y0 = (lines.length ? top : bottom - ph / 2) - ph / 2;
+      const gr = g.createLinearGradient(x0, 0, x0 + pw, 0); gr.addColorStop(0, "#6E2896"); gr.addColorStop(1, OR);
+      g.fillStyle = gr; g.beginPath(); g.roundRect(x0, y0, pw, ph, ph / 2); g.fill();  // gradient ring...
+      g.fillStyle = "#fff"; g.beginPath(); g.roundRect(x0 + 3, y0 + 3, pw - 6, ph - 6, ph / 2 - 3); g.fill();  // ...white inside
+      g.fillStyle = NAVY; g.fillText(titre, 540, y0 + ph / 2 + 1);
+    }
+  });
+}
+
+async function buildScenes() {
+  const cv = D.cover, others = D.photos.map((_, i) => i).filter(i => i !== cv);
+  const pool = others.slice(0, 3);  // outro grid: first photos after the cover
+  const need = [...new Set([cv, ...D.slides.map(s => s.p), ...pool])];
+  const imgs = {};
+  await Promise.all(need.map(async i => { try { imgs[i] = await loadPhoto(D.photos[i].url); } catch { } }));
+  if (!imgs[cv]) throw new Error("Impossible de charger la photo de couverture (vérifiez votre connexion internet).");
+  const [logo, agentImg] = await Promise.all([load(LOGO), load(AGENT_IMG)]);
+  const ag = { nom: "Agent", email: "", site: "", telephone: "", ...AGENT };
+  const circ = cover(agentImg, 250), cov = cover(imgs[cv], S);
+  const lh = logo.height * 260 / logo.width, ville = D.ville.toUpperCase(), quartier = D.quartier.toUpperCase();
+
+  const panel = layer(g => { g.fillStyle = OR; g.fillRect(0, 540, W, 540); portrait(g, circ, 540, 540); });
+  const info = layer(g => { text(g, 540, 760, ag.nom, 56, true, { maxw: 900 }); text(g, 540, 838, ag.email, 32, false, { maxw: 900 }); text(g, 540, 908, ag.site, 32, false, { maxw: 900 }); });
+  const head = layer(g => {
+    const o = { shadow: true, maxw: 960 }, y = 125;
+    text(g, 540, y, D.titre, 48, true, o); text(g, 540, y + 85, ville, 40, false, o);
+    if (quartier) text(g, 540, y + 127, quartier, 40, false, o);
+  });
+  const intro = (g, t) => {
+    kb(g, cov, t / 6, true); g.fillStyle = "rgba(0,0,0,.25)"; g.fillRect(0, 0, W, W);
+    const e = ease((t - 3) / .9), off = Math.round(e * 560);
+    if (off < 560) { g.drawImage(panel, 0, off); g.globalAlpha = ease((t - .3) / .7); g.drawImage(info, 0, off); }
+    g.globalAlpha = t < 3 ? ease((t - .2) / .6) : 1; g.drawImage(head, 0, Math.round(e * 275)); g.globalAlpha = 1;
+  };
+  const slide = (s, i) => {
+    const im = cover(imgs[s.p], S), cap = s.titre || s.texte ? captionLayer(s.titre, s.texte) : null;
+    return (g, t) => {
+      kb(g, im, t / 3, i % 2 === 0);
+      const e = ease((t - .5) / .35);
+      if (cap && e > 0) { g.globalAlpha = e; g.drawImage(cap, 0, Math.round((1 - e) * 24)); g.globalAlpha = 1; }
+    };
+  };
+  const poolImgs = [...pool, ...D.slides.map(s => s.p)].filter(i => imgs[i]).slice(0, 3).map(i => imgs[i]);
+  if (!poolImgs.length) poolImgs.push(imgs[cv]);
+  while (poolImgs.length < 3) poolImgs.push(poolImgs[0]);
+  const outro = layer(g => {
+    g.fillStyle = OR; g.fillRect(0, 0, W, W);
+    poolImgs.forEach((p, k) => g.drawImage(cover(p, 540), (k % 2) * 540, (k >> 1) * 540));
+    portrait(g, circ, 810, 540);
+    text(g, 810, 780, ag.nom.toUpperCase(), 44, true, { maxw: 480 });
+    [[850, "email"], [890, "site"], [930, "telephone"]].forEach(([y, k]) => text(g, 810, y, ag[k], 26, false, { maxw: 500 }));
+  });
+  const scenes = [[6, intro], ...D.slides.filter(s => imgs[s.p]).map((s, i) => [3, slide(s, i)]), [5, g => g.drawImage(outro, 0, 0)]];
+  const total = scenes.reduce((a, s) => a + s[0], 0);
+  const draw = (g, t) => {  // t = seconds since start
+    let si = 0, s0 = 0;
+    while (si < scenes.length - 1 && t >= s0 + scenes[si][0]) s0 += scenes[si++][0];
+    const lt = t - s0;
+    if (si > 1 && lt < TR) {  // push transition: previous scene slides out, orange bar on the edge
+      const off = Math.round(W * (1 - ease(lt / TR)));
+      g.save(); g.translate(off - W, 0); scenes[si - 1][1](g, scenes[si - 1][0]); g.restore();
+      g.save(); g.translate(off, 0); scenes[si][1](g, lt); g.restore();
+      g.fillStyle = OR; g.fillRect(off, 0, 10, W);
+    } else scenes[si][1](g, lt);
+    g.drawImage(logo, 410, 0, 260, lh);
+  };
+  return { draw, total };
+}
+
+// ---------- recording ----------
+const MIMES = ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4;codecs=avc1.42E01E,opus", "video/mp4;codecs=avc1,mp4a.40.2", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"];
+const slug = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+$("go").onclick = async () => {
+  show("making"); $("bar").style.width = "0"; $("mtitle").textContent = "Préparation des photos…";
+  try {
+    await Promise.all([document.fonts.load('600 40px Poppins'), document.fonts.load('400 32px Poppins')]).catch(() => { });
+    const { draw, total } = await buildScenes();
+    $("eta").textContent = Math.round(total);
+    const cvs = $("cv"), g = cvs.getContext("2d"), ac = new AudioContext(), dest = ac.createMediaStreamDestination();
+    let buf = null;
+    try { buf = await ac.decodeAudioData(await (await fetch(MUSIC)).arrayBuffer()); } catch (e) { console.warn("musique indisponible", e); }
+    buf ||= ac.createBuffer(2, ac.sampleRate, ac.sampleRate);  // looped silence: an empty audio track truncates the MP4
+    const stream = cvs.captureStream(FPS); dest.stream.getAudioTracks().forEach(t => stream.addTrack(t));
+    const mime = MIMES.find(m => MediaRecorder.isTypeSupported(m)) || "";
+    const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 6e6, audioBitsPerSecond: 128e3 }), chunks = [];
+    rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+    const done = new Promise(r => rec.onstop = r);
+    await ac.resume(); draw(g, 0);
+    const t0 = ac.currentTime + .1;
+    if (buf) {
+      const src = ac.createBufferSource(), gain = ac.createGain(); src.buffer = buf; src.loop = true;
+      gain.gain.setValueAtTime(1, t0 + total - 1); gain.gain.linearRampToValueAtTime(0, t0 + total);
+      src.connect(gain).connect(dest); src.start(t0);
+    }
+    rec.start(1000); $("mtitle").textContent = "Création de la vidéo…";
+    await new Promise(res => { const tick = () => {
+      const t = ac.currentTime - t0;
+      if (t >= total) { draw(g, total - .001); return setTimeout(res, 300); }  // let the last frame be captured
+      draw(g, Math.max(t, 0)); $("bar").style.width = (100 * t / total).toFixed(1) + "%"; requestAnimationFrame(tick);
+    }; tick(); });
+    rec.stop(); await done; ac.close();
+    const blob = new Blob(chunks, { type: rec.mimeType || "video/webm" });
+    $("vid").src = $("dl").href = URL.createObjectURL(blob);
+    $("dl").download = `${slug(D.titre + " " + D.ville) || "video"}.${blob.type.includes("mp4") ? "mp4" : "webm"}`;
+    show("result");
+  } catch (e) { console.error(e); alert("Oups, la création a échoué : " + e.message); show("editor"); }
+};
+</script></body></html>
