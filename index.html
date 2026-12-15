@@ -64,7 +64,7 @@ video{width:min(540px,100%);border-radius:12px;display:block;margin:0 auto 18px}
   <div class="card"><div class="strip" id="covers"></div></div>
   <h2>3. Les diapositives <span class="small" id="count"></span></h2>
   <div class="card"><div id="slides"></div>
-    <p class="small" style="margin:14px 0 8px">Cliquez pour ajouter une photo (8 maximum)</p><div class="grid" id="others"></div></div>
+    <p class="small" style="margin:14px 0 8px">Cliquez pour ajouter une photo · Maximum <select id="max" style="width:auto;padding:4px 8px"><option selected>8</option><option>10</option><option>12</option><option>15</option><option>20</option><option>25</option><option>30</option></select> diapositives</p><div class="grid" id="others"></div></div>
   <h2>4. Style du montage</h2>
   <div class="card styles" role="radiogroup" aria-label="Style du montage">
     <label class="sty"><input type="radio" name="style" value="classique" checked><span class="in"><span class="ar"></span><span><b>Classique</b><small>Carré 1:1 · ≈ 26 s<br>le montage actuel</small></span></span></label>
@@ -185,7 +185,8 @@ const LOGO="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAQQAAABOCAYAAADGvGi0AA
   "site": "https://priscille-roger.optimhome.com/fr",
   "telephone": "06 58 27 47 74"
 },RETOURS=null;
-const $ = id => document.getElementById(id), W = 1080, FPS = 25, TR = .4, S = 1188, OR = "#FF5C00", NAVY = "#28285A", MAX = 8;
+const $ = id => document.getElementById(id), W = 1080, FPS = 25, TR = .4, S = 1188, OR = "#FF5C00", NAVY = "#28285A";
+let MAX = 8;  // slides limit, raised up to 30 with the "Maximum" select of step 3
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 let D = null;  // {titre, ville, quartier, prix, photos, cover, slides:[{p,titre,texte}]}
 let O = { r: 1, prix: "", facts: true, fin: "" };  // montage options, read from step 5 when "Créer la vidéo" is clicked
@@ -213,6 +214,7 @@ function list() {
   $("count").textContent = `(${D.slides.length}/${MAX})`;
 }
 $("covers").onclick = e => { if (e.target.dataset.p) { D.cover = +e.target.dataset.p; list(); } };
+$("max").onchange = e => { MAX = +e.target.value; if (D) { D.slides.length = Math.min(D.slides.length, MAX); list(); } };
 $("others").onclick = e => { if (e.target.dataset.p && D.slides.length < MAX) { D.slides.push({ p: +e.target.dataset.p, titre: "", texte: "" }); list(); } };
 $("slides").oninput = e => { if (e.target.dataset.k) D.slides[+e.target.closest(".slide").dataset.i][e.target.dataset.k] = e.target.value; };
 $("slides").onclick = e => {
