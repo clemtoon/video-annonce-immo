@@ -15,3 +15,13 @@ Après une modification : `py web/build.py` (régénère `index.html`), puis com
 ## Version Python (hors ligne)
 
 `py faire_video.py <page.html | dossier>` → photos + `annonce.json` + `video.mp4` (`scrape.py` puis `render.py`, ffmpeg via `pip install imageio-ffmpeg pillow requests`).
+
+## Retours (tickets GitHub)
+
+L'espace « Vos retours » de la page crée un ticket (issue) dans ce dépôt. La clé GitHub n'est publiée que chiffrée avec un mot de passe (`web/retours.json`) ; sans ce fichier, l'espace est masqué.
+
+1. Créer une clé « fine-grained » : https://github.com/settings/personal-access-tokens/new — dépôt : uniquement `video-annonce-immo`, permission **Issues : Read and write**.
+2. `node web/cle_retours.js` (coller la clé, choisir le mot de passe de 10 caractères ou plus), puis `py web/build.py`, commit et push de `web/retours.json` et `index.html`.
+3. Donner le mot de passe à la personne qui envoie les retours (la page le retient ensuite).
+
+Changer de mot de passe ou de clé : relancer l'étape 2.

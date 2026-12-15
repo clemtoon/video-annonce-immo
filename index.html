@@ -20,6 +20,8 @@ ol{margin:18px auto 0;display:inline-block;text-align:left;font-size:16px;line-h
 .row{display:flex;gap:14px;flex-wrap:wrap}.row label{flex:1;min-width:200px;font-weight:600;font-size:14px}
 input[type=text]{width:100%;padding:10px 12px;border:2px solid #ddd;border-radius:10px;font:16px Poppins,"Segoe UI",sans-serif;color:var(--n)}
 input[type=text]:focus,select:focus{border-color:var(--o);outline:0}
+textarea,input[type=password]{width:100%;padding:10px 12px;border:2px solid #ddd;border-radius:10px;font:16px Poppins,"Segoe UI",sans-serif;color:var(--n);resize:vertical}
+textarea:focus,input[type=password]:focus{border-color:var(--o);outline:0}
 select{width:100%;padding:10px 12px;border:2px solid #ddd;border-radius:10px;font:16px Poppins,"Segoe UI",sans-serif;color:var(--n);background:#fff}
 .row label.chk{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.chk input[type=checkbox]{width:22px;height:22px;accent-color:var(--o)}.chk input[type=text]{flex:1;min-width:140px;width:auto}
 .strip{display:flex;gap:8px;overflow-x:auto;padding-bottom:8px}
@@ -96,6 +98,19 @@ video{width:min(540px,100%);border-radius:12px;display:block;margin:0 auto 18px}
   <a class="btn big" id="dl">Télécharger la vidéo</a>
   <p><button class="btn ghost" id="back">Modifier l'annonce</button> <button class="btn ghost" id="again">Autre annonce</button></p>
 </section>
+
+<section id="fb" class="hide">
+  <h2>💬 Vos retours</h2>
+  <div class="card">
+    <p class="small" style="margin:0 0 10px">Un souci, une idée d'amélioration ? Écrivez-le ici : le message arrive directement à l'équipe.</p>
+    <textarea id="fb-txt" rows="4" placeholder="Ex. : la musique est trop forte, j'aimerais pouvoir ajouter le prix au début…"></textarea>
+    <div class="row" style="margin-top:10px;align-items:end">
+      <label id="fb-pwl">Mot de passe des retours<input type="password" id="fb-pw" autocomplete="current-password"></label>
+      <div><button class="btn" id="fb-go">Envoyer</button></div>
+    </div>
+    <p id="fb-msg" style="font-weight:600;margin:12px 0 0"></p>
+  </div>
+</section>
 </main>
 <script>
 // Port of scrape.py: saved SeLoger page (text) -> {titre, ville, quartier, photos:[{id,url,description}], slides:[{p, titre, texte}]}
@@ -169,7 +184,7 @@ const LOGO="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAQQAAABOCAYAAADGvGi0AA
   "email": "priscille.roger@optimhome.com",
   "site": "https://priscille-roger.optimhome.com/fr",
   "telephone": "06 58 27 47 74"
-};
+},RETOURS=null;
 const $ = id => document.getElementById(id), W = 1080, FPS = 25, TR = .4, S = 1188, OR = "#FF5C00", NAVY = "#28285A", MAX = 8;
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 let D = null;  // {titre, ville, quartier, prix, photos, cover, slides:[{p,titre,texte}]}
@@ -509,6 +524,34 @@ async function buildSocial() {
     } else scenes[si][1](g, lt);
   };
   return { draw, total, w: W, h: H };
+}
+
+// ---------- feedback -> GitHub issue (token decrypted in the browser with the password; see web/cle_retours.js) ----------
+const REPO = "clemtoon/video-annonce-immo", unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+async function fbToken(pw) {
+  const salt = unb64(RETOURS.salt), base = await crypto.subtle.importKey("raw", new TextEncoder().encode(pw), "PBKDF2", false, ["deriveKey"]);
+  const key = await crypto.subtle.deriveKey({ name: "PBKDF2", salt, iterations: 310000, hash: "SHA-256" }, base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+  return new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(RETOURS.iv) }, key, unb64(RETOURS.data)));
+}
+if (RETOURS) {
+  $("fb").classList.remove("hide");
+  const saved = localStorage.getItem("fbpw"); if (saved) { $("fb-pw").value = saved; $("fb-pwl").classList.add("hide"); }
+  const msg = (t, ok) => { $("fb-msg").textContent = t; $("fb-msg").style.color = ok ? "#1b7f3b" : "#b00020"; };
+  $("fb-go").onclick = async () => {
+    const txt = $("fb-txt").value.trim(), pw = $("fb-pw").value;
+    if (!txt) return msg("Écrivez votre message avant d'envoyer.");
+    $("fb-go").disabled = true; msg("Envoi…", true);
+    try {
+      let token; try { token = await fbToken(pw); } catch { localStorage.removeItem("fbpw"); $("fb-pwl").classList.remove("hide"); throw new Error("Mot de passe incorrect."); }
+      const ctx = D ? `${D.titre} · ${D.ville} · style ${document.querySelector("input[name=style]:checked").value}` : "aucune annonce chargée";
+      const r = await fetch(`https://api.github.com/repos/${REPO}/issues`, { method: "POST",
+        headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json" },
+        body: JSON.stringify({ title: "[Retour] " + txt.replace(/\s+/g, " ").slice(0, 70), body: `${txt}\n\n---\n_Envoyé depuis la page · ${ctx} · ${new Date().toLocaleString("fr-FR")}_` }) });
+      if (!r.ok) throw new Error(`GitHub a refusé l'envoi (${r.status}). Réessayez plus tard.`);
+      localStorage.setItem("fbpw", pw); $("fb-pwl").classList.add("hide"); $("fb-txt").value = ""; msg("Merci ! Votre message a bien été envoyé.", true);
+    } catch (e) { msg(e.message.includes("fetch") ? "Pas de connexion internet ?" : e.message); }
+    $("fb-go").disabled = false;
+  };
 }
 
 // ---------- recording ----------
