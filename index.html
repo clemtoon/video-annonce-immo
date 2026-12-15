@@ -313,6 +313,7 @@ $("go").onclick = async () => {
     const cvs = $("cv"), g = cvs.getContext("2d"), ac = new AudioContext(), dest = ac.createMediaStreamDestination();
     let buf = null;
     try { buf = await ac.decodeAudioData(await (await fetch(MUSIC)).arrayBuffer()); } catch (e) { console.warn("musique indisponible", e); }
+    buf ||= ac.createBuffer(2, ac.sampleRate, ac.sampleRate);  // looped silence: an empty audio track truncates the MP4
     const stream = cvs.captureStream(FPS); dest.stream.getAudioTracks().forEach(t => stream.addTrack(t));
     const mime = MIMES.find(m => MediaRecorder.isTypeSupported(m)) || "";
     const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 6e6, audioBitsPerSecond: 128e3 }), chunks = [];
