@@ -76,7 +76,9 @@ video{width:min(540px,100%);border-radius:12px;display:block;margin:0 auto 18px}
   <div class="card"><div class="strip" id="covers"></div></div>
   <h2>3. Les diapositives <span class="small" id="count"></span></h2>
   <div class="card"><div id="slides"></div>
-    <p class="small" style="margin:14px 0 8px">Cliquez pour ajouter une photo · Maximum <select id="max" style="width:auto;padding:4px 8px"><option selected>8</option><option>10</option><option>12</option><option>15</option><option>20</option><option>25</option><option>30</option></select> diapositives</p><div class="grid" id="others"></div></div>
+    <p class="small" style="margin:14px 0 8px">Cliquez pour ajouter une photo · Maximum <select id="max" style="width:auto;padding:4px 8px"><option selected>8</option><option>10</option><option>12</option><option>15</option><option>20</option><option>25</option><option>30</option></select> diapositives</p><div class="grid" id="others"></div>
+    <p style="margin:16px 0 0"><button class="btn ghost" id="addp">＋ Ajouter des photos</button> <span class="small" id="addmsg">une photo oubliée ? Ajoutez-la ici (ou glissez-la sur la page) : elle devient une diapositive.</span></p>
+    <input type="file" id="filea" accept="image/*" multiple class="hide"></div>
   <h2>4. Style du montage</h2>
   <div class="card styles" role="radiogroup" aria-label="Style du montage">
     <label class="sty"><input type="radio" name="style" value="classique" checked><span class="in"><span class="ar"></span><span><b>Classique</b><small>Carré 1:1 · ≈ 26 s<br>le montage actuel</small></span></span></label>
@@ -177,13 +179,24 @@ love(); $("love-b").onclick = () => love(true);
 
 // ---------- UI ----------
 const FIELDS = ["titre", "ville", "quartier", "surface", "pieces", "chambres"];
+const images = files => [...files].filter(f => /^image\/(jpeg|png|webp|gif|avif|bmp)$/.test(f.type)).sort((a, b) => a.name.localeCompare(b.name, "fr", { numeric: true }));
+const noImg = files => [...files].some(f => /hei[cf]$/i.test(f.name)) ? "Les photos iPhone (HEIC) ne sont pas lues : exportez-les en JPG, ou réglez l'iPhone sur « Plus compatible »." : "Déposez la page SeLoger (.html) ou des photos (JPG, PNG).";
+function addPhotos(files) {  // step 3: photos forgotten at the start; each one becomes a slide while there is room
+  const imgs = images(files), m = $("addmsg");
+  if (!imgs.length) { m.textContent = noImg(files); m.style.color = "#b00020"; return; }
+  let n = 0;
+  for (const f of imgs) { D.photos.push({ url: URL.createObjectURL(f), description: "" }); if (D.slides.length < MAX) { D.slides.push({ p: D.photos.length - 1, titre: "", texte: "" }); n++; } }
+  m.style.color = ""; m.textContent = imgs.length === n ? `${n} photo${n > 1 ? "s ajoutées" : " ajoutée"} en diapositive${n > 1 ? "s" : ""} (en bas de la liste).`
+    : `${imgs.length} photo(s) ajoutée(s), dont ${imgs.length - n} dans « Cliquez pour ajouter » : le maximum de diapositives est atteint, augmentez-le ou retirez-en une.`;
+  list();
+}
 async function open(files) {  // a saved SeLoger page, or the user's own photos
   $("err").textContent = "";
   files = [...files]; const page = files.find(f => /\.html?$/i.test(f.name));
   if (page) try { D = parse(await page.text()); } catch (e) { $("err").textContent = e.message; return; }
   else {
-    const imgs = files.filter(f => /^image\/(jpeg|png|webp|gif|avif|bmp)$/.test(f.type)).sort((a, b) => a.name.localeCompare(b.name, "fr", { numeric: true }));
-    if (!imgs.length) { $("err").textContent = files.some(f => /hei[cf]$/i.test(f.name)) ? "Les photos iPhone (HEIC) ne sont pas lues : exportez-les en JPG, ou réglez l'iPhone sur « Plus compatible »." : "Déposez la page SeLoger (.html) ou des photos (JPG, PNG)."; return; }
+    const imgs = images(files);
+    if (!imgs.length) { $("err").textContent = noImg(files); return; }
     if (D) D.photos.forEach(p => p.url.startsWith("blob:") && URL.revokeObjectURL(p.url));
     const photos = imgs.map(f => ({ url: URL.createObjectURL(f), description: "" }));  // blob: URLs are same-origin, so the canvas stays exportable
     D = { titre: "Bien à vendre", ville: "", quartier: "", surface: "", pieces: "", chambres: "", prix: "", photos, slides: photos.slice(1).map((_, i) => ({ p: i + 1, titre: "", texte: "" })) };
@@ -217,10 +230,13 @@ $("slides").onclick = e => {
 for (const k of FIELDS) $(k).oninput = e => D[k] = e.target.value;
 $("pick").onclick = () => $("file").click();
 $("pickp").onclick = () => $("filep").click();
+$("addp").onclick = () => $("filea").click();
+$("filea").onchange = e => { if (e.target.files.length) addPhotos(e.target.files); e.target.value = ""; };
 for (const k of ["file", "filep"]) $(k).onchange = e => { if (e.target.files.length) open(e.target.files); e.target.value = ""; };
 addEventListener("dragover", e => { e.preventDefault(); $("drop").classList.add("over"); });
 addEventListener("dragleave", () => $("drop").classList.remove("over"));
-addEventListener("drop", e => { e.preventDefault(); $("drop").classList.remove("over"); if (e.dataTransfer.files.length && !$("drop").classList.contains("hide")) open(e.dataTransfer.files); });
+addEventListener("drop", e => { e.preventDefault(); $("drop").classList.remove("over"); const fs = e.dataTransfer.files; if (!fs.length) return;
+  if (!$("drop").classList.contains("hide")) open(fs); else if (!$("editor").classList.contains("hide")) addPhotos(fs); });
 const show = id => { for (const s of ["drop", "editor", "making", "result"]) $(s).classList.toggle("hide", s !== id); };
 $("back").onclick = () => show("editor");
 $("again").onclick = () => { $("err").textContent = ""; show("drop"); };
@@ -244,13 +260,17 @@ function text(g, x, y, t, size, b, { fill = "#fff", shadow = false, maxw = 1000 
   if (shadow) { g.shadowColor = "rgba(0,0,0,.67)"; g.shadowBlur = 6; g.shadowOffsetX = 2; g.shadowOffsetY = 3; }
   g.fillText(t, x, y); g.restore();
 }
+function framed(img, w, h = w) {  // whole photo (no crop) over a blurred, darkened copy of itself
+  const k = Math.min(w / img.width, h / img.height), iw = img.width * k, ih = img.height * k;
+  return layer(g => { g.drawImage(blurBg(img, w, h, 40, "rgba(0,0,0,.3)"), 0, 0); g.drawImage(img, (w - iw) / 2, (h - ih) / 2, iw, ih); }, w, h);
+}
 function layer(fn, w = W, h = w) { const c = mk(w, h), g = c.getContext("2d"); fn(g); return c; }
 function portrait(g, circ, cx, cy) {  // circ = agent photo already cropped to 250x250
   g.save(); g.beginPath(); g.arc(cx, cy, 125, 0, 7); g.clip(); g.drawImage(circ, cx - 125, cy - 125); g.restore();
   g.strokeStyle = "#fff"; g.lineWidth = 2; g.beginPath(); g.arc(cx, cy, 152, 0, 7); g.stroke();
 }
-function kb(g, im, p, zin) {  // Ken Burns: slow zoom on a 1188 px square
-  const z = 1 + .08 * (zin ? p : 1 - p), w = S / z, o = (S - w) / 2;
+function kb(g, im, p, zin, amp = .08) {  // Ken Burns: slow zoom on a 1188 px square
+  const z = 1 + amp * (zin ? p : 1 - p), w = S / z, o = (S - w) / 2;
   g.drawImage(im, o, o, w, w, 0, 0, W, W);
 }
 function captionLayer(titre, texte) {
@@ -306,9 +326,9 @@ async function buildScenes() {
     g.globalAlpha = t < 3 ? ease((t - .2) / .6) : 1; g.drawImage(head, 0, Math.round(e * 275)); g.globalAlpha = 1;
   };
   const slide = (s, i) => {
-    const im = cover(imgs[s.p], S), cap = s.titre || s.texte ? captionLayer(s.titre, s.texte) : null;
+    const im = framed(imgs[s.p], S), cap = s.titre || s.texte ? captionLayer(s.titre, s.texte) : null;
     return (g, t) => {
-      kb(g, im, t / (3 * O.r), i % 2 === 0);
+      kb(g, im, t / (3 * O.r), i % 2 === 0, .04);
       const e = ease((t - .5) / .35);
       if (cap && e > 0) { g.globalAlpha = e; g.drawImage(cap, 0, Math.round((1 - e) * 24)); g.globalAlpha = 1; }
     };
@@ -416,11 +436,11 @@ async function buildPremium() {
   }, PW, PH);
   // INTRO (4 s): fade from black, title lines fade up, orange line draws, then location
   const ty = cy - 60, tl = wrap(D.titre, 84, 300, Math.min(PW - 180, 1400)).map(l => tx(l, 84, 300, { shadow: 16, ls: 2, maxw: PW - 120 })), n = tl.length, ry = ty + n * 52 + 30;
-  const locC = T([D.ville, D.quartier].filter(Boolean).join("  ·  ").toUpperCase(), 30, 500, { ls: 9, shadow: 8 });
+  const locC = T([D.ville, D.quartier].filter(Boolean).join("  ·  ").toUpperCase(), 46, 500, { ls: 7, shadow: 10, maxw: PW - 140 });
   const intro = (g, lt, d) => {
     view(g, cov, PW, PH, eio(lt / d), 1, 1.08, .4, .6); g.fillStyle = "rgba(0,0,0,.3)"; g.fillRect(0, 0, PW, PH); g.drawImage(fx, 0, 0);
     tl.forEach((c, i) => { const a = fade(lt, .7 + i * .45); put(g, c, cx, ty + (i - (n - 1) / 2) * 104, "c", a, (1 - a) * 30); });
-    const w = 200 * eio((lt - 2) / .8), a = fade(lt, 2.6); g.fillStyle = OR; g.fillRect(cx - w / 2, ry, w, 3); put(g, locC, cx, ry + 60, "c", a, (1 - a) * 20);
+    const w = 200 * eio((lt - 2) / .8), a = fade(lt, 2.6); g.fillStyle = OR; g.fillRect(cx - w / 2, ry, w, 3); put(g, locC, cx, ry + 70, "c", a, (1 - a) * 20);
     g.globalAlpha = 1 - ease(lt / 1.2); g.fillStyle = "#000"; g.fillRect(0, 0, PW, PH); g.globalAlpha = 1;
   };
   // KEY FIGURES (3 s): number + spaced label, orange dividers
