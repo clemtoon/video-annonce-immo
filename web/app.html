@@ -49,6 +49,7 @@ video{width:min(540px,100%);border-radius:12px;display:block;margin:0 auto 18px}
 #love button{flex:none;border:0;background:#fff;border-radius:99px;padding:6px 12px;font:600 13px Poppins,"Segoe UI",sans-serif;color:var(--o);cursor:pointer;box-shadow:0 1px 4px #0002}
 @keyframes pop{from{opacity:0;transform:translateY(12px) scale(.96)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){#love,#love .m{animation:none}}
+#ver{position:fixed;right:8px;bottom:6px;font:11px/1 sans-serif;color:#888;opacity:.7;pointer-events:none;z-index:9}
 </style></head><body><main>
 <h1>Vidéo d'annonce <span>immobilière</span></h1>
 <div class="tag">🏆 L'outil de la meilleure agente immobilière de France</div>
@@ -631,4 +632,4 @@ $("go").onclick = async () => {
     show("result");
   } catch (e) { console.error(e); alert("Oups, la création a échoué : " + e.message); show("editor"); }
 };
-</script></body></html>
+</script><div id="ver">/*VERSION*/</div></body></html>
