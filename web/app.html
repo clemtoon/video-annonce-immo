@@ -95,7 +95,7 @@ video{width:min(540px,100%);border-radius:12px;display:block;margin:0 auto 18px}
   </div>
   <div class="card row" style="margin-top:12px">
     <label class="chk"><input type="checkbox" id="o-prix"> Afficher le prix <input type="text" id="o-pval" placeholder="ex. 620 000 €"></label>
-    <label class="chk"><input type="checkbox" id="o-facts" checked> Afficher les chiffres clés <span class="small">(surface, pièces, chambres · Premium et Réseaux sociaux)</span></label>
+    <label class="chk"><input type="checkbox" id="o-facts" checked> Afficher les chiffres clés <span class="small">(surface, pièces, chambres)</span></label>
   </div>
   <div class="c" style="margin-top:28px"><button class="btn big" id="go">Créer la vidéo</button></div>
 </section>
@@ -227,7 +227,16 @@ $("slides").onclick = e => {
   else { const j = i + (a === "up" ? -1 : 1); if (j < 0 || j >= D.slides.length) return; [D.slides[i], D.slides[j]] = [D.slides[j], D.slides[i]]; }
   list();
 };
-for (const k of FIELDS) $(k).oninput = e => D[k] = e.target.value;
+for (const k of FIELDS) $(k).oninput = e => {
+  D[k] = e.target.value;
+  // keep the pre-filled slide captions ("3 chambres", "120 m² habitables") in step with the edited figures
+  const c = num(D.chambres), sf = m2(D.surface);
+  for (const s of D.slides) {
+    if (k === "chambres" && /^(\d+ chambres?|Chambre)$/.test(s.titre)) s.titre = c ? `${c} chambre${c > 1 ? "s" : ""}` : "Chambre";
+    if (k === "surface" && /^[\d ]+ m² habitables$/.test(s.texte) && sf) s.texte = `${sf} habitables`;
+  }
+  if (k === "chambres" || k === "surface") list();
+};
 $("pick").onclick = () => $("file").click();
 $("pickp").onclick = () => $("filep").click();
 $("addp").onclick = () => $("filea").click();
@@ -317,7 +326,9 @@ async function buildScenes() {
     const o = { shadow: true, maxw: 960 }, y = 125;
     text(g, 540, y, D.titre, 48, true, o); text(g, 540, y + 85, ville, 40, false, o);
     if (quartier) text(g, 540, y + 127, quartier, 40, false, o);
-    if (O.prix) text(g, 540, y + (quartier ? 190 : 150), O.prix, 52, true, o);
+    const fl = facts().filter(f => f !== O.prix).join("  ·  "), fy = y + (quartier ? 190 : ville ? 150 : 85);  // key figures under the location
+    if (fl) text(g, 540, fy, fl, 38, true, o);
+    if (O.prix) text(g, 540, fy + (fl ? 62 : 0), O.prix, 52, true, o);
   });
   const intro = (g, t) => {
     kb(g, cov, t / 6, true); g.fillStyle = "rgba(0,0,0,.25)"; g.fillRect(0, 0, W, W);
@@ -409,10 +420,11 @@ const disc = (im, r, lw = 0) => layer(g => {  // circle-cropped portrait, option
   if (lw) { g.strokeStyle = OR; g.lineWidth = lw; g.beginPath(); g.arc(m, m, r + 14, 0, 7); g.stroke(); }
 }, 2 * (r + 20));
 const num = v => (String(v ?? "").match(/\d+/) || [""])[0];
+const m2 = v => { v = String(v ?? "").trim().replace(/\s*m(2|²)$/i, " m²"); return /\d$/.test(v) ? v + " m²" : v; };  // "120", "120m2" -> "120 m²"
 function facts() {  // key figures; D.surface/pieces/chambres if the parser provides them, else read back from the slides
   const find = (rx, k) => D.slides.map(s => (s[k] || "").match(rx)).find(Boolean) || [];
-  const p = num(D.pieces), c = num(D.chambres) || find(/^(\d+) chambres/, "titre")[1] || "", sf = (D.surface || "").trim();
-  const f = O.facts ? [(/\d$/.test(sf) ? sf + " m²" : sf) || find(/([\d ]+ m²) habitables/, "texte")[1], p && `${p} pièce${p > 1 ? "s" : ""}`, c && `${c} chambre${c > 1 ? "s" : ""}`] : [];
+  const p = num(D.pieces), c = num(D.chambres) || find(/^(\d+) chambres?$/, "titre")[1] || "", sf = m2(D.surface);
+  const f = O.facts ? [sf || find(/([\d ]+ m²) habitables/, "texte")[1], p && `${p} pièce${p > 1 ? "s" : ""}`, c && `${c} chambre${c > 1 ? "s" : ""}`] : [];
   return [...f, O.prix].filter(Boolean);
 }
 async function loadAssets(slides) {

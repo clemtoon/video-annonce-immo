@@ -40,7 +40,7 @@ function slidesOf(photos, desc, info) {
         let texte = f ? f[1] : "";
         if (key === "sejour" && info.surface) texte = `${info.surface} habitables`;
         if (key === "jardin" && info.terrain) texte = `Terrain de ${info.terrain}`;
-        out.push({ p: n, titre: key === "chambre" && info.chambres ? `${info.chambres} chambres` : label, texte });
+        out.push({ p: n, titre: key === "chambre" && info.chambres ? `${info.chambres} chambre${+info.chambres > 1 ? "s" : ""}` : label, texte });
         break;
       }
   return out.slice(0, 6);
